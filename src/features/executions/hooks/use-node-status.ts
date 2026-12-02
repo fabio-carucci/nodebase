@@ -12,7 +12,14 @@ export function useNodeStatus({
   nodeId,
   refreshToken,
 }: UseNodeStatusOptions): NodeStatus {
-  const { messages } = useRealtime({ token: refreshToken, topics: ["status"] });
+  // The editor stays open across runs: the defaults would drop statuses
+  // published while the tab is hidden and stop listening after the first run.
+  const { messages } = useRealtime({
+    token: refreshToken,
+    topics: ["status"],
+    pauseOnHidden: false,
+    autoCloseOnTerminal: false,
+  });
 
   for (let i = messages.all.length - 1; i >= 0; i--) {
     const parsed = nodeStatusSchema.safeParse(messages.all[i].data);
