@@ -23,19 +23,29 @@ type GeminiData = {
 export const geminiExecutor: NodeExecutor<GeminiData> = async ({
   data,
   nodeId,
+  userId,
   context,
   step,
   publish,
 }) => {
-  await publish(geminiChannel().status({ nodeId, status: "loading" }));
+  await publish(geminiChannel({ userId }).status, {
+    nodeId,
+    status: "loading",
+  });
 
   if (!data.variableName) {
-    await publish(geminiChannel().status({ nodeId, status: "error" }));
+    await publish(geminiChannel({ userId }).status, {
+      nodeId,
+      status: "error",
+    });
     throw new NonRetriableError("Gemini Node: Variable name is missing");
   }
 
   if (!data.userPrompt) {
-    await publish(geminiChannel().status({ nodeId, status: "error" }));
+    await publish(geminiChannel({ userId }).status, {
+      nodeId,
+      status: "error",
+    });
     throw new NonRetriableError("Gemini Node: User prompt is missing");
   }
 
@@ -67,14 +77,20 @@ export const geminiExecutor: NodeExecutor<GeminiData> = async ({
     const text =
       steps?.[0]?.content?.[0]?.type === "text" ? steps[0].content[0].text : "";
 
-    await publish(geminiChannel().status({ nodeId, status: "success" }));
+    await publish(geminiChannel({ userId }).status, {
+      nodeId,
+      status: "success",
+    });
 
     return {
       ...context,
       [data.variableName]: { text },
     };
   } catch (error) {
-    await publish(geminiChannel().status({ nodeId, status: "error" }));
+    await publish(geminiChannel({ userId }).status, {
+      nodeId,
+      status: "error",
+    });
     throw error;
   }
 };

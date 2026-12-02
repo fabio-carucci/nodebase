@@ -21,29 +21,42 @@ type HttpRequestData = {
 export const httpRequestExecutor: NodeExecutor<HttpRequestData> = async ({
   data,
   nodeId,
+  userId,
   context,
   step,
   publish,
 }) => {
-  await publish(httpRequestChannel().status({ nodeId, status: "loading" }));
+  await publish(httpRequestChannel({ userId }).status, {
+    nodeId,
+    status: "loading",
+  });
   try {
     const result = await step.run("http-request", async () => {
       if (!data.endpoint) {
-        await publish(httpRequestChannel().status({ nodeId, status: "error" }));
+        await publish(httpRequestChannel({ userId }).status, {
+          nodeId,
+          status: "error",
+        });
         throw new NonRetriableError(
           "HTTP Request Node: No endpoint configured",
         );
       }
 
       if (!data.variableName) {
-        await publish(httpRequestChannel().status({ nodeId, status: "error" }));
+        await publish(httpRequestChannel({ userId }).status, {
+          nodeId,
+          status: "error",
+        });
         throw new NonRetriableError(
           "HTTP Request Node: Variable name not configured",
         );
       }
 
       if (!data.method) {
-        await publish(httpRequestChannel().status({ nodeId, status: "error" }));
+        await publish(httpRequestChannel({ userId }).status, {
+          nodeId,
+          status: "error",
+        });
         throw new NonRetriableError("HTTP Request Node: Method not configured");
       }
 
@@ -98,11 +111,17 @@ export const httpRequestExecutor: NodeExecutor<HttpRequestData> = async ({
       };
     });
 
-    await publish(httpRequestChannel().status({ nodeId, status: "success" }));
+    await publish(httpRequestChannel({ userId }).status, {
+      nodeId,
+      status: "success",
+    });
 
     return result;
   } catch (error) {
-    await publish(httpRequestChannel().status({ nodeId, status: "error" }));
+    await publish(httpRequestChannel({ userId }).status, {
+      nodeId,
+      status: "error",
+    });
     throw error;
   }
 };

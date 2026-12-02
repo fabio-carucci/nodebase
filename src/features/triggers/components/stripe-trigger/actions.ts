@@ -1,19 +1,8 @@
 "use server";
 
-import { getSubscriptionToken, type Realtime } from "@inngest/realtime";
 import { stripeTriggerChannel } from "@/inngest/channels/stripe-trigger";
-import { inngest } from "@/inngest/client";
+import { createNodeStatusToken } from "@/inngest/realtime-token";
 
-export type StripeTriggerToken = Realtime.Token<
-  typeof stripeTriggerChannel,
-  ["status"]
->;
-
-export async function fetchStripeTriggerRealtimeToken(): Promise<StripeTriggerToken> {
-  const token = await getSubscriptionToken(inngest, {
-    channel: stripeTriggerChannel(),
-    topics: ["status"],
-  });
-
-  return token;
+export async function fetchStripeTriggerRealtimeToken() {
+  return createNodeStatusToken(stripeTriggerChannel);
 }

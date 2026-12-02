@@ -23,19 +23,29 @@ type AnthropicData = {
 export const anthropicExecutor: NodeExecutor<AnthropicData> = async ({
   data,
   nodeId,
+  userId,
   context,
   step,
   publish,
 }) => {
-  await publish(anthropicChannel().status({ nodeId, status: "loading" }));
+  await publish(anthropicChannel({ userId }).status, {
+    nodeId,
+    status: "loading",
+  });
 
   if (!data.variableName) {
-    await publish(anthropicChannel().status({ nodeId, status: "error" }));
+    await publish(anthropicChannel({ userId }).status, {
+      nodeId,
+      status: "error",
+    });
     throw new NonRetriableError("Anthropic Node: Variable name is missing");
   }
 
   if (!data.userPrompt) {
-    await publish(anthropicChannel().status({ nodeId, status: "error" }));
+    await publish(anthropicChannel({ userId }).status, {
+      nodeId,
+      status: "error",
+    });
     throw new NonRetriableError("Anthropic Node: User prompt is missing");
   }
 
@@ -71,14 +81,20 @@ export const anthropicExecutor: NodeExecutor<AnthropicData> = async ({
     const text =
       steps?.[0]?.content?.[0]?.type === "text" ? steps[0].content[0].text : "";
 
-    await publish(anthropicChannel().status({ nodeId, status: "success" }));
+    await publish(anthropicChannel({ userId }).status, {
+      nodeId,
+      status: "success",
+    });
 
     return {
       ...context,
       [data.variableName]: { text },
     };
   } catch (error) {
-    await publish(anthropicChannel().status({ nodeId, status: "error" }));
+    await publish(anthropicChannel({ userId }).status, {
+      nodeId,
+      status: "error",
+    });
     throw error;
   }
 };

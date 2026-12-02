@@ -23,19 +23,29 @@ type OpenaiData = {
 export const openaiExecutor: NodeExecutor<OpenaiData> = async ({
   data,
   nodeId,
+  userId,
   context,
   step,
   publish,
 }) => {
-  await publish(openaiChannel().status({ nodeId, status: "loading" }));
+  await publish(openaiChannel({ userId }).status, {
+    nodeId,
+    status: "loading",
+  });
 
   if (!data.variableName) {
-    await publish(openaiChannel().status({ nodeId, status: "error" }));
+    await publish(openaiChannel({ userId }).status, {
+      nodeId,
+      status: "error",
+    });
     throw new NonRetriableError("OpenAI Node: Variable name is missing");
   }
 
   if (!data.userPrompt) {
-    await publish(openaiChannel().status({ nodeId, status: "error" }));
+    await publish(openaiChannel({ userId }).status, {
+      nodeId,
+      status: "error",
+    });
     throw new NonRetriableError("OpenAI Node: User prompt is missing");
   }
 
@@ -67,14 +77,20 @@ export const openaiExecutor: NodeExecutor<OpenaiData> = async ({
     const text =
       steps?.[0]?.content?.[0]?.type === "text" ? steps[0].content[0].text : "";
 
-    await publish(openaiChannel().status({ nodeId, status: "success" }));
+    await publish(openaiChannel({ userId }).status, {
+      nodeId,
+      status: "success",
+    });
 
     return {
       ...context,
       [data.variableName]: { text },
     };
   } catch (error) {
-    await publish(openaiChannel().status({ nodeId, status: "error" }));
+    await publish(openaiChannel({ userId }).status, {
+      nodeId,
+      status: "error",
+    });
     throw error;
   }
 };
