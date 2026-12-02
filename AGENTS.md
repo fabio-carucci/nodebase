@@ -8,34 +8,34 @@ Nodebase is a workflow automation app in the style of n8n: a trigger (manual, Go
 
 ## Commands
 
-| Command | Does |
-|---|---|
-| `npm install` | Installs dependencies |
-| `npx prisma generate` | Generates the Prisma client into `src/generated/prisma` (not committed) |
-| `npx prisma migrate dev` | Applies migrations to the development database |
-| `npm run dev:all` | Runs Next.js, the Inngest Dev Server and ngrok together (mprocs) |
-| `npm run dev` | Runs Next.js only, on port 3000 |
-| `npm run inngest:dev` | Runs the Inngest Dev Server on port 8288 |
-| `npm run lint` | Biome lint and format check |
-| `npm run format` | Biome formatting |
-| `npm run build` | Production build, including the TypeScript check |
+| Command                  | Does                                                                    |
+| ------------------------ | ----------------------------------------------------------------------- |
+| `npm install`            | Installs dependencies                                                   |
+| `npx prisma generate`    | Generates the Prisma client into `src/generated/prisma` (not committed) |
+| `npx prisma migrate dev` | Applies migrations to the development database                          |
+| `npm run dev:all`        | Runs Next.js, the Inngest Dev Server and ngrok together (mprocs)        |
+| `npm run dev`            | Runs Next.js only, on port 3000                                         |
+| `npm run inngest:dev`    | Runs the Inngest Dev Server on port 8288                                |
+| `npm run lint`           | Biome lint and format check                                             |
+| `npm run format`         | Biome formatting                                                        |
+| `npm run build`          | Production build, including the TypeScript check                        |
 
 Workflows only run with the Inngest Dev Server up. ngrok is needed only to receive Google Form and Stripe webhooks locally.
 
 ## Stack
 
-| Concern | Choice |
-|---|---|
-| App | Next.js 16 App Router, React 19, TypeScript strict |
-| API | tRPC 11 with TanStack Query and superjson |
-| Database | PostgreSQL on Neon, Prisma 7 with the `pg` adapter |
-| Auth and billing | Better Auth (email and password) with the Polar plugin, Polar in sandbox |
-| Workflow runs | Inngest 4: one function executes the nodes in topological order and publishes each node's status over Inngest realtime |
-| AI | AI SDK 7 with the OpenAI, Anthropic and Google providers |
-| Editor | React Flow (`@xyflow/react`), Jotai for editor state |
-| UI | shadcn/ui in `src/components/ui`, Tailwind v4, lucide icons |
-| Monitoring | Sentry |
-| Lint and format | Biome |
+| Concern          | Choice                                                                                                                 |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| App              | Next.js 16 App Router, React 19, TypeScript strict                                                                     |
+| API              | tRPC 11 with TanStack Query and superjson                                                                              |
+| Database         | PostgreSQL on Neon, Prisma 7 with the `pg` adapter                                                                     |
+| Auth and billing | Better Auth (email and password) with the Polar plugin, Polar in sandbox                                               |
+| Workflow runs    | Inngest 4: one function executes the nodes in topological order and publishes each node's status over Inngest realtime |
+| AI               | AI SDK 7 with the OpenAI, Anthropic and Google providers                                                               |
+| Editor           | React Flow (`@xyflow/react`), Jotai for editor state                                                                   |
+| UI               | shadcn/ui in `src/components/ui`, Tailwind v4, lucide icons                                                            |
+| Monitoring       | Sentry                                                                                                                 |
+| Lint and format  | Biome                                                                                                                  |
 
 Next.js 16 differs from what models remember: before using a Next.js API, read its page in the docs bundled with the installed version, `node_modules/next/dist/docs/`.
 
