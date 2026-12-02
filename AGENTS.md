@@ -4,7 +4,7 @@ Working rules for anyone changing this repository, human or AI agent. Keep this 
 
 ## Project
 
-Nodebase is a workflow automation app in the style of n8n: a trigger (manual, Google Form, Stripe) starts a chain of nodes (HTTP request, OpenAI, Anthropic, Gemini) drawn on a canvas, and each node lights up live while the workflow runs. It started from Code With Antonio's course and is being finished and extended as a Lab project for fabio-carucci.com. Users bring their own AI keys, stored as credentials.
+Nodebase is a workflow automation app in the style of n8n: a trigger (manual, Google Form, Stripe) starts a chain of nodes (HTTP request, OpenAI, Anthropic, Gemini) drawn on a canvas, and each node lights up live while the workflow runs. It started from Code With Antonio's course and is being finished and extended as a Lab project for fabio-carucci.com.
 
 ## Commands
 
