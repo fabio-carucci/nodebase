@@ -8,13 +8,10 @@ Sentry.init({
   dsn: "https://5309ac835461a6a84afe13d4f5b3fe70@o4509701383847936.ingest.de.sentry.io/4510217865134160",
 
   // Add optional integrations for additional features
-  integrations: [
-    Sentry.replayIntegration(),
-  ],
+  integrations: [Sentry.replayIntegration()],
 
   // Define how likely traces are sampled. Adjust this value in production, or use tracesSampler for greater control.
   tracesSampleRate: 1,
-  // Enable logs to be sent to Sentry
 
   // Define how likely Replay events are sampled.
   // This sets the sample rate to be 10%. You may want this to be 100% while
@@ -23,11 +20,6 @@ Sentry.init({
 
   // Define how likely Replay events are sampled when an error occurs.
   replaysOnErrorSampleRate: 1.0,
-
-  // Attach user info (id, email, IP) to events
-  dataCollection: {
-    userInfo: true,
-  },
 });
 
 export const onRouterTransitionStart = Sentry.captureRouterTransitionStart;

@@ -51,7 +51,7 @@ export const topologicalSort = (nodes: Node[], connections: Connection[]) => {
 
 export const sendWorkflowExecution = async (data: {
   workflowId: string;
-  [key: string]: any;
+  [key: string]: unknown;
 }) => {
   await inngest.send({
     name: "workflows/execute.workflow",
