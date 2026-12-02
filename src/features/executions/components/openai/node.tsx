@@ -5,11 +5,8 @@ import { memo, useState } from "react";
 import { useNodeStatus } from "../../hooks/use-node-status";
 import { BaseExecutionNode } from "../base-execution-node";
 import { fetchOpenaiRealtimeToken } from "./actions";
-import {
-  AVAILABLE_MODELS,
-  OpenaiDialog,
-  type OpenaiFormValues,
-} from "./dialog";
+import { OpenaiDialog, type OpenaiFormValues } from "./dialog";
+import { AVAILABLE_MODELS } from "./models";
 
 type OpenaiNodeData = {
   variableName?: string;

@@ -4,7 +4,7 @@ import Handlebars from "handlebars";
 import { NonRetriableError } from "inngest";
 import type { NodeExecutor } from "@/features/executions/types";
 import { geminiChannel } from "@/inngest/channels/gemini";
-import { AVAILABLE_MODELS } from "./dialog";
+import { AVAILABLE_MODELS } from "./models";
 
 Handlebars.registerHelper("json", (context) => {
   const jsonString = JSON.stringify(context, null, 2);
@@ -63,19 +63,22 @@ export const geminiExecutor: NodeExecutor<GeminiData> = async ({
   const google = createGoogleGenerativeAI({ apiKey: credentialValue });
 
   try {
-    const { steps } = await step.ai.wrap("gemini-generate-text", generateText, {
-      model: google(data.model || AVAILABLE_MODELS[0]),
-      system: systemPrompt,
-      prompt: userPrompt,
-      experimental_telemetry: {
-        isEnabled: true,
-        recordInputs: true,
-        recordOutputs: true,
+    const { text } = await step.ai.wrap(
+      "gemini-generate-text",
+      async (input: { instructions: string; prompt: string }) => {
+        const result = await generateText({
+          model: google(data.model || AVAILABLE_MODELS[0]),
+          ...input,
+          telemetry: {
+            isEnabled: true,
+            recordInputs: true,
+            recordOutputs: true,
+          },
+        });
+        return { text: result.text };
       },
-    });
-
-    const text =
-      steps?.[0]?.content?.[0]?.type === "text" ? steps[0].content[0].text : "";
+      { instructions: systemPrompt, prompt: userPrompt },
+    );
 
     await publish(geminiChannel({ userId }).status, {
       nodeId,

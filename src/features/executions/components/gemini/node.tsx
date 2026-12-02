@@ -5,11 +5,8 @@ import { memo, useState } from "react";
 import { useNodeStatus } from "../../hooks/use-node-status";
 import { BaseExecutionNode } from "../base-execution-node";
 import { fetchGeminiRealtimeToken } from "./actions";
-import {
-  AVAILABLE_MODELS,
-  GeminiDialog,
-  type GeminiFormValues,
-} from "./dialog";
+import { GeminiDialog, type GeminiFormValues } from "./dialog";
+import { AVAILABLE_MODELS } from "./models";
 
 type GeminiNodeData = {
   variableName?: string;

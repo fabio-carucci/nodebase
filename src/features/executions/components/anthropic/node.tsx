@@ -5,11 +5,8 @@ import { memo, useState } from "react";
 import { useNodeStatus } from "../../hooks/use-node-status";
 import { BaseExecutionNode } from "../base-execution-node";
 import { fetchAnthropicRealtimeToken } from "./actions";
-import {
-  AnthropicDialog,
-  type AnthropicFormValues,
-  AVAILABLE_MODELS,
-} from "./dialog";
+import { AnthropicDialog, type AnthropicFormValues } from "./dialog";
+import { AVAILABLE_MODELS } from "./models";
 
 type AnthropicNodeData = {
   variableName?: string;
