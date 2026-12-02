@@ -15,12 +15,12 @@ export const useHasActiveSubscription = () => {
   const { data: customerState, isLoading, ...rest } = useSubscription();
 
   const hasActiveSubscription =
-    customerState?.activeSubscriptions &&
-    customerState.activeSubscriptions.length > 0;
+    customerState?.active_subscriptions &&
+    customerState.active_subscriptions.length > 0;
 
   return {
     hasActiveSubscription,
-    subscription: customerState?.activeSubscriptions?.[0],
+    subscription: customerState?.active_subscriptions?.[0],
     isLoading,
     ...rest,
   };

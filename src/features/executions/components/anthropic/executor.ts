@@ -4,7 +4,7 @@ import Handlebars from "handlebars";
 import { NonRetriableError } from "inngest";
 import type { NodeExecutor } from "@/features/executions/types";
 import { anthropicChannel } from "@/inngest/channels/anthropic";
-import { AVAILABLE_MODELS } from "./dialog";
+import { AVAILABLE_MODELS } from "./models";
 
 Handlebars.registerHelper("json", (context) => {
   const jsonString = JSON.stringify(context, null, 2);
@@ -23,19 +23,29 @@ type AnthropicData = {
 export const anthropicExecutor: NodeExecutor<AnthropicData> = async ({
   data,
   nodeId,
+  userId,
   context,
   step,
   publish,
 }) => {
-  await publish(anthropicChannel().status({ nodeId, status: "loading" }));
+  await publish(anthropicChannel({ userId }).status, {
+    nodeId,
+    status: "loading",
+  });
 
   if (!data.variableName) {
-    await publish(anthropicChannel().status({ nodeId, status: "error" }));
+    await publish(anthropicChannel({ userId }).status, {
+      nodeId,
+      status: "error",
+    });
     throw new NonRetriableError("Anthropic Node: Variable name is missing");
   }
 
   if (!data.userPrompt) {
-    await publish(anthropicChannel().status({ nodeId, status: "error" }));
+    await publish(anthropicChannel({ userId }).status, {
+      nodeId,
+      status: "error",
+    });
     throw new NonRetriableError("Anthropic Node: User prompt is missing");
   }
 
@@ -53,32 +63,37 @@ export const anthropicExecutor: NodeExecutor<AnthropicData> = async ({
   const anthropic = createAnthropic({ apiKey: credentialValue });
 
   try {
-    const { steps } = await step.ai.wrap(
+    const { text } = await step.ai.wrap(
       "anthropic-generate-text",
-      generateText,
-      {
-        model: anthropic(data.model || AVAILABLE_MODELS[0]),
-        system: systemPrompt,
-        prompt: userPrompt,
-        experimental_telemetry: {
-          isEnabled: true,
-          recordInputs: true,
-          recordOutputs: true,
-        },
+      async (input: { instructions: string; prompt: string }) => {
+        const result = await generateText({
+          model: anthropic(data.model || AVAILABLE_MODELS[0]),
+          ...input,
+          telemetry: {
+            isEnabled: true,
+            recordInputs: true,
+            recordOutputs: true,
+          },
+        });
+        return { text: result.text };
       },
+      { instructions: systemPrompt, prompt: userPrompt },
     );
 
-    const text =
-      steps?.[0]?.content?.[0]?.type === "text" ? steps[0].content[0].text : "";
-
-    await publish(anthropicChannel().status({ nodeId, status: "success" }));
+    await publish(anthropicChannel({ userId }).status, {
+      nodeId,
+      status: "success",
+    });
 
     return {
       ...context,
       [data.variableName]: { text },
     };
   } catch (error) {
-    await publish(anthropicChannel().status({ nodeId, status: "error" }));
+    await publish(anthropicChannel({ userId }).status, {
+      nodeId,
+      status: "error",
+    });
     throw error;
   }
 };

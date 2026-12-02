@@ -1,19 +1,8 @@
 "use server";
 
-import { getSubscriptionToken, type Realtime } from "@inngest/realtime";
 import { anthropicChannel } from "@/inngest/channels/anthropic";
-import { inngest } from "@/inngest/client";
+import { createNodeStatusToken } from "@/inngest/realtime-token";
 
-export type AnthropicToken = Realtime.Token<
-  typeof anthropicChannel,
-  ["status"]
->;
-
-export async function fetchAnthropicRealtimeToken(): Promise<AnthropicToken> {
-  const token = await getSubscriptionToken(inngest, {
-    channel: anthropicChannel(),
-    topics: ["status"],
-  });
-
-  return token;
+export async function fetchAnthropicRealtimeToken() {
+  return createNodeStatusToken(anthropicChannel);
 }

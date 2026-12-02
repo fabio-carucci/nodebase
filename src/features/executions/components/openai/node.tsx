@@ -2,15 +2,11 @@
 
 import { type Node, type NodeProps, useReactFlow } from "@xyflow/react";
 import { memo, useState } from "react";
-import { OPENAI_CHANNEL_NAME } from "@/inngest/channels/openai";
 import { useNodeStatus } from "../../hooks/use-node-status";
 import { BaseExecutionNode } from "../base-execution-node";
 import { fetchOpenaiRealtimeToken } from "./actions";
-import {
-  AVAILABLE_MODELS,
-  OpenaiDialog,
-  type OpenaiFormValues,
-} from "./dialog";
+import { OpenaiDialog, type OpenaiFormValues } from "./dialog";
+import { AVAILABLE_MODELS } from "./models";
 
 type OpenaiNodeData = {
   variableName?: string;
@@ -27,8 +23,6 @@ export const OpenaiNode = memo((props: NodeProps<OpenaiNodeType>) => {
 
   const nodeStatus = useNodeStatus({
     nodeId: props.id,
-    channel: OPENAI_CHANNEL_NAME,
-    topic: "status",
     refreshToken: fetchOpenaiRealtimeToken,
   });
 

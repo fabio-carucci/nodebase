@@ -4,7 +4,7 @@ import Handlebars from "handlebars";
 import { NonRetriableError } from "inngest";
 import type { NodeExecutor } from "@/features/executions/types";
 import { openaiChannel } from "@/inngest/channels/openai";
-import { AVAILABLE_MODELS } from "./dialog";
+import { AVAILABLE_MODELS } from "./models";
 
 Handlebars.registerHelper("json", (context) => {
   const jsonString = JSON.stringify(context, null, 2);
@@ -23,19 +23,29 @@ type OpenaiData = {
 export const openaiExecutor: NodeExecutor<OpenaiData> = async ({
   data,
   nodeId,
+  userId,
   context,
   step,
   publish,
 }) => {
-  await publish(openaiChannel().status({ nodeId, status: "loading" }));
+  await publish(openaiChannel({ userId }).status, {
+    nodeId,
+    status: "loading",
+  });
 
   if (!data.variableName) {
-    await publish(openaiChannel().status({ nodeId, status: "error" }));
+    await publish(openaiChannel({ userId }).status, {
+      nodeId,
+      status: "error",
+    });
     throw new NonRetriableError("OpenAI Node: Variable name is missing");
   }
 
   if (!data.userPrompt) {
-    await publish(openaiChannel().status({ nodeId, status: "error" }));
+    await publish(openaiChannel({ userId }).status, {
+      nodeId,
+      status: "error",
+    });
     throw new NonRetriableError("OpenAI Node: User prompt is missing");
   }
 
@@ -53,28 +63,37 @@ export const openaiExecutor: NodeExecutor<OpenaiData> = async ({
   const openai = createOpenAI({ apiKey: credentialValue });
 
   try {
-    const { steps } = await step.ai.wrap("openai-generate-text", generateText, {
-      model: openai(data.model || AVAILABLE_MODELS[0]),
-      system: systemPrompt,
-      prompt: userPrompt,
-      experimental_telemetry: {
-        isEnabled: true,
-        recordInputs: true,
-        recordOutputs: true,
+    const { text } = await step.ai.wrap(
+      "openai-generate-text",
+      async (input: { instructions: string; prompt: string }) => {
+        const result = await generateText({
+          model: openai(data.model || AVAILABLE_MODELS[0]),
+          ...input,
+          telemetry: {
+            isEnabled: true,
+            recordInputs: true,
+            recordOutputs: true,
+          },
+        });
+        return { text: result.text };
       },
+      { instructions: systemPrompt, prompt: userPrompt },
+    );
+
+    await publish(openaiChannel({ userId }).status, {
+      nodeId,
+      status: "success",
     });
-
-    const text =
-      steps?.[0]?.content?.[0]?.type === "text" ? steps[0].content[0].text : "";
-
-    await publish(openaiChannel().status({ nodeId, status: "success" }));
 
     return {
       ...context,
       [data.variableName]: { text },
     };
   } catch (error) {
-    await publish(openaiChannel().status({ nodeId, status: "error" }));
+    await publish(openaiChannel({ userId }).status, {
+      nodeId,
+      status: "error",
+    });
     throw error;
   }
 };

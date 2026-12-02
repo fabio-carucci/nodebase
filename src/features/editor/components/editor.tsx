@@ -2,16 +2,14 @@
 
 import {
   addEdge,
-  applyEdgeChanges,
-  applyNodeChanges,
   Background,
   type Connection,
   Controls,
   type Edge,
-  type EdgeChange,
   MiniMap,
   type Node,
-  type NodeChange,
+  type OnEdgesChange,
+  type OnNodesChange,
   Panel,
   ReactFlow,
 } from "@xyflow/react";
@@ -42,14 +40,12 @@ export const Editor = ({ workflowId }: { workflowId: string }) => {
   const [nodes, setNodes] = useState<Node[]>(workflow.nodes);
   const [edges, setEdges] = useState<Edge[]>(workflow.edges);
 
-  const onNodesChange = useCallback(
-    (changes: NodeChange[]) =>
-      setNodes((nodesShapshot) => applyNodeChanges(changes, nodesShapshot)),
+  const onNodesChange: OnNodesChange = useCallback(
+    (changes) => setNodes((nodesShapshot) => changes.applyTo(nodesShapshot)),
     [],
   );
-  const onEdgesChange = useCallback(
-    (changes: EdgeChange[]) =>
-      setEdges((edgesShapshot) => applyEdgeChanges(changes, edgesShapshot)),
+  const onEdgesChange: OnEdgesChange = useCallback(
+    (changes) => setEdges((edgesShapshot) => changes.applyTo(edgesShapshot)),
     [],
   );
   const onConnect = useCallback(
