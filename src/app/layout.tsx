@@ -5,6 +5,7 @@ import { Provider } from "jotai";
 import { ThemeProvider } from "next-themes";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { Toaster } from "@/components/ui/sonner";
+import { TITLE_TEMPLATE } from "@/config/constants";
 import { TRPCReactProvider } from "@/trpc/client";
 
 const mozillaHeadline = Mozilla_Headline({
@@ -37,7 +38,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(
     process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
   ),
-  title: { default: "Nodebase", template: "%s · Nodebase" },
+  title: { default: "Nodebase", template: TITLE_TEMPLATE },
   description,
   openGraph: {
     type: "website",
