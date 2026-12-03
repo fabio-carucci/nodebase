@@ -4,8 +4,8 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import prisma from "@/lib/database";
 import { polarClient } from "./polar";
 
-// A provider without credentials is left out, so the app still builds and
-// runs with email and password only.
+// A provider without credentials is left out: registered, it would redirect to
+// GitHub or Google with an undefined client id instead of failing with a toast.
 const socialProviders = {
   ...(process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET
     ? {

@@ -96,8 +96,8 @@ export const workflowsRouter = createTRPCRouter({
           },
         });
 
-        // A credential id that is not the user's (deleted, or someone else's)
-        // would fail the foreign key and the whole save.
+        // Only the user's own credentials go in the column: a deleted id would
+        // fail the foreign key and the save, another user's would be linked.
         const ownCredentialIds = new Set(
           (
             await tx.credential.findMany({
