@@ -88,13 +88,17 @@ export const ExecutionView = ({ executionId }: { executionId: string }) => {
       <CardContent className="space-y-6">
         <div className="grid grid-cols-2 gap-4">
           <Detail label="Workflow">
-            <Link
-              href={`/workflows/${execution.workflow.id}`}
-              className="text-blue-500 underline"
-              prefetch
-            >
-              {execution.workflow.name}
-            </Link>
+            {execution.workflow ? (
+              <Link
+                href={`/workflows/${execution.workflow.id}`}
+                className="text-blue-500 underline"
+                prefetch
+              >
+                {execution.workflow.name}
+              </Link>
+            ) : (
+              "Deleted workflow"
+            )}
           </Detail>
           <Detail label="Started">{format(execution.startedAt, "PPpp")}</Detail>
           <Detail label="Completed">

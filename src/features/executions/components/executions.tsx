@@ -110,7 +110,7 @@ export const ExecutionItem = ({ data }: { data: ExecutionItemData }) => {
   return (
     <EntityItem
       href={`/executions/${data.id}`}
-      title={data.workflow.name}
+      title={data.workflow?.name ?? "Deleted workflow"}
       subtitle={
         <>
           Started {formatDistanceToNow(data.startedAt, { addSuffix: true })}

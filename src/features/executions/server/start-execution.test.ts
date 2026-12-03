@@ -79,12 +79,22 @@ describe("startExecution", () => {
 
     expect(calls).toEqual(["plan", "lock", "assert", "create"]);
     expect(created[0]).toMatchObject({
-      data: { workflowId: "w1", inngestEventId: id, trigger: "WEBHOOK" },
+      data: {
+        workflowId: "w1",
+        userId: "u1",
+        inngestEventId: id,
+        trigger: "WEBHOOK",
+      },
     });
     expect(sent[0]).toMatchObject({
       id,
       name: "workflows/execute.workflow",
-      data: { workflowId: "w1", trigger: "WEBHOOK", initialData: { form: 1 } },
+      data: {
+        workflowId: "w1",
+        userId: "u1",
+        trigger: "WEBHOOK",
+        initialData: { form: 1 },
+      },
     });
   });
 

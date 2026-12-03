@@ -25,16 +25,13 @@ vi.mock("@/lib/database", () => ({
 type CountArgs = { where: Record<string, unknown> };
 const user = { id: "u1" };
 
-// Execution counts: the global one has no workflow filter, the user's has
-// workflow.userId, the per-workflow webhook one has workflowId.
+// Execution counts: the global one has no owner filter, the user's has
+// userId, the guest bucket filters on user, the webhook one has workflowId.
 const setExecutions = ({ global = 0, mine = 0, webhooks = 0, guests = 0 }) =>
   executionCount.mockImplementation(async ({ where }: CountArgs) => {
     if ("workflowId" in where) return webhooks;
-    const workflow = where.workflow as
-      | { userId?: string; user?: unknown }
-      | undefined;
-    if (workflow?.user) return guests;
-    if (workflow) return mine;
+    if ("user" in where) return guests;
+    if ("userId" in where) return mine;
     return global;
   });
 
@@ -69,12 +66,19 @@ describe("assertCanExecute", () => {
     ).resolves.toBeUndefined();
   });
 
-  it("counts only runs since midnight UTC", async () => {
+  it("counts the user's runs since midnight UTC, not through their workflows", async () => {
     await assertCanExecute(user, { via: "manual", workflowId: "w1" });
     const mine = executionCount.mock.calls
       .map(([args]) => args as CountArgs)
-      .find(({ where }) => "workflow" in where);
-    expect(mine?.where.startedAt).toEqual({ gte: startOfUtcDay() });
+      .find(({ where }) => "userId" in where);
+    expect(mine?.where).toEqual({
+      userId: "u1",
+      startedAt: { gte: startOfUtcDay() },
+    });
+    const viaWorkflow = executionCount.mock.calls.some(
+      ([args]) => "workflow" in (args as CountArgs).where,
+    );
+    expect(viaWorkflow).toBe(false);
   });
 
   it("pauses everything with the kill switch", async () => {

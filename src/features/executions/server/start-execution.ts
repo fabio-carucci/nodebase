@@ -38,7 +38,7 @@ export const startExecution = async (
 
     await assertCanExecute(user, { via, workflowId }, tx, plan);
     await tx.execution.create({
-      data: { workflowId, inngestEventId, trigger },
+      data: { workflowId, userId: user.id, inngestEventId, trigger },
     });
   });
 
@@ -46,7 +46,7 @@ export const startExecution = async (
     await inngest.send({
       id: inngestEventId,
       name: "workflows/execute.workflow",
-      data: { workflowId, trigger, initialData },
+      data: { workflowId, userId: user.id, trigger, initialData },
     });
   } catch (error) {
     await prisma.execution.update({

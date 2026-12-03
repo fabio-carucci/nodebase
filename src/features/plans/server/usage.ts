@@ -29,7 +29,7 @@ export const getUsage = async (userId: string) => {
   const [workflows, credentials, executionsToday] = await Promise.all([
     prisma.workflow.count({ where: { userId, isSample: false } }),
     prisma.credential.count({ where: { userId } }),
-    todayRuns({ workflow: { userId } }),
+    todayRuns({ userId }),
   ]);
 
   return { workflows, credentials, executionsToday };
@@ -75,7 +75,7 @@ export const assertCanExecute = async (
 
   if (
     user.isAnonymous &&
-    (await todayRuns({ workflow: { user: { isAnonymous: true } } }, db)) >=
+    (await todayRuns({ user: { isAnonymous: true } }, db)) >=
       GUEST_EXECUTIONS_PER_DAY
   ) {
     forbid("Guest runs are paused for today. Create an account to keep going.");
@@ -87,10 +87,7 @@ export const assertCanExecute = async (
     forbid("Webhook triggers are a Pro feature.");
   }
 
-  if (
-    (await todayRuns({ workflow: { userId: user.id } }, db)) >=
-    limits.executionsPerDay
-  ) {
+  if ((await todayRuns({ userId: user.id }, db)) >= limits.executionsPerDay) {
     forbid(
       `Daily run limit reached (${limits.executionsPerDay}). It resets at midnight UTC.`,
     );

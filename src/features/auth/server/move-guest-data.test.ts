@@ -21,6 +21,9 @@ const tx = {
     deleteMany: record("workflow.deleteMany", { count: 0 }),
     updateMany: record("workflow.updateMany", { count: 0 }),
   },
+  execution: {
+    updateMany: record("execution.updateMany", { count: 0 }),
+  },
   credential: {
     count: (args: unknown) => {
       ops.push(["credential.count", args]);
@@ -61,6 +64,10 @@ describe("moveGuestData", () => {
     ]);
     expect(ops).toContainEqual([
       "credential.updateMany",
+      { where: { userId: "guest" }, data: { userId: "new" } },
+    ]);
+    expect(ops).toContainEqual([
+      "execution.updateMany",
       { where: { userId: "guest" }, data: { userId: "new" } },
     ]);
     expect(

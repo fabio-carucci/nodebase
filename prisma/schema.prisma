@@ -26,6 +26,7 @@ model User {
   accounts      Account[]
   workflows     Workflow[]
   credentials   Credential[]
+  executions    Execution[]
 
   @@unique([email])
   @@map("user")
@@ -180,9 +181,13 @@ enum ExecutionStatus {
 }
 
 model Execution {
-  id         String   @id @default(cuid())
-  workflowId String
-  workflow   Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  id         String    @id @default(cuid())
+  // Runs outlive their workflow: daily limits count them by user, so deleting
+  // a workflow must not delete its runs.
+  workflowId String?
+  workflow   Workflow? @relation(fields: [workflowId], references: [id], onDelete: SetNull)
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   status     ExecutionStatus @default(RUNNING)
   trigger    ExecutionTrigger @default(MANUAL)
@@ -200,6 +205,8 @@ model Execution {
 
   @@index([workflowId])
   @@index([inngestRunId])
+  @@index([userId, startedAt])
+  @@index([startedAt])
   @@map("execution")
 }
 

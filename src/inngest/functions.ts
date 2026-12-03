@@ -38,6 +38,7 @@ export const executeWorkflow = inngest.createFunction(
     const inngestEventId = event.id;
 
     if (!workflowId) throw new NonRetriableError("Workflow ID is missing");
+    if (!event.data.userId) throw new NonRetriableError("User ID is missing");
     if (!inngestEventId) throw new NonRetriableError("Event ID is missing");
 
     const execution = await step.run("create-execution", () =>
@@ -45,6 +46,7 @@ export const executeWorkflow = inngest.createFunction(
         where: { inngestEventId },
         create: {
           workflowId,
+          userId: event.data.userId,
           inngestEventId,
           inngestRunId: runId,
           trigger:

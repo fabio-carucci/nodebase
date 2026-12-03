@@ -14,7 +14,7 @@ export const isFreshAccount = (createdAt: Date, now = new Date()) => {
 };
 
 /**
- * Hands a guest's workflows and credentials (executions follow their workflow)
+ * Hands a guest's workflows, credentials and executions
  * to the account just created from the guest session, replacing the samples
  * that account received at sign-up with the guest's own.
  */
@@ -43,6 +43,10 @@ export const moveGuestData = async ({
       data: { userId: to },
     });
     await tx.credential.updateMany({
+      where: { userId: from },
+      data: { userId: to },
+    });
+    await tx.execution.updateMany({
       where: { userId: from },
       data: { userId: to },
     });
