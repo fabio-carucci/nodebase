@@ -1,7 +1,13 @@
 import Handlebars from "handlebars";
 import { NonRetriableError } from "inngest";
-import ky, { type Options as KyOptions } from "ky";
+import ky, { isTimeoutError, type Options as KyOptions } from "ky";
+import {
+  isBlockedAddressError,
+  safeFetch,
+} from "@/features/executions/lib/safe-fetch";
 import type { NodeExecutor } from "@/features/executions/types";
+
+const TIMEOUT_MS = 15_000;
 
 Handlebars.registerHelper("json", (context) => {
   const jsonString = JSON.stringify(context, null, 2);
@@ -56,10 +62,21 @@ export const httpRequestExecutor: NodeExecutor<HttpRequestData> = async ({
           `HTTP Request Node: Failed to resolve endpoint template: ${error}`,
         );
       }
+      const protocol = URL.canParse(endpoint) ? new URL(endpoint).protocol : "";
+      if (protocol !== "http:" && protocol !== "https:") {
+        throw await report.fail(
+          "HTTP Request Node: only http and https URLs are allowed",
+        );
+      }
+
       const method = data.method;
 
       const options: KyOptions = {
         method,
+        fetch: safeFetch,
+        timeout: TIMEOUT_MS,
+        // Inngest already retries the step.
+        retry: 0,
       };
 
       if (["POST", "PUT", "PATCH"].includes(method)) {
@@ -71,7 +88,22 @@ export const httpRequestExecutor: NodeExecutor<HttpRequestData> = async ({
         };
       }
 
-      const response = await ky(endpoint, options);
+      let response: Response;
+      try {
+        response = await ky(endpoint, options);
+      } catch (error) {
+        if (isBlockedAddressError(error)) {
+          throw await report.fail(
+            "HTTP Request Node: requests to private or local addresses are not allowed",
+          );
+        }
+        if (isTimeoutError(error)) {
+          throw await report.fail(
+            `HTTP Request Node: the request timed out after ${TIMEOUT_MS / 1000} seconds`,
+          );
+        }
+        throw error;
+      }
       const contentType = response.headers.get("content-type");
       const responseData = contentType?.includes("application/json")
         ? await response.json()
