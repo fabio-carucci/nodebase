@@ -9,6 +9,8 @@ import { LandingContainer } from "./landing-container";
 const SCREENSHOT_ALT =
   "The Nodebase editor after a run: a manual trigger, an HTTP request and a Gemini node, each marked as successful.";
 
+// Both images stay lazy: the hidden one is never fetched. Preloading either
+// would download both, whatever the theme.
 export const Hero = () => (
   <LandingContainer className="pt-16 md:pt-24">
     <div className="mx-auto flex max-w-3xl flex-col items-center text-center">
@@ -30,13 +32,14 @@ export const Hero = () => (
       <Image
         src={editorLight}
         alt={SCREENSHOT_ALT}
-        priority
+        fetchPriority="high"
         sizes="(min-width: 1280px) 1200px, 100vw"
         className="dark:hidden"
       />
       <Image
         src={editorDark}
         alt={SCREENSHOT_ALT}
+        fetchPriority="high"
         sizes="(min-width: 1280px) 1200px, 100vw"
         className="hidden dark:block"
       />
