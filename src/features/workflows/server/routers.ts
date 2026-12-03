@@ -3,7 +3,12 @@ import { generateSlug } from "random-word-slugs";
 import z from "zod";
 import { PAGINATION } from "@/config/constants";
 import { startExecution } from "@/features/executions/server/start-execution";
+import { getPlan } from "@/features/plans/server/get-plan";
 import { assertCanCreateWorkflow } from "@/features/plans/server/usage";
+import {
+  LOCKED_TRANSACTION,
+  lockUser,
+} from "@/features/plans/server/user-lock";
 import { NodeType } from "@/generated/prisma/enums";
 import prisma from "@/lib/database";
 import { createTRPCRouter, protectedProcedure } from "@/trpc/init";
@@ -27,24 +32,31 @@ export const workflowsRouter = createTRPCRouter({
       return workflow;
     }),
   create: protectedProcedure.mutation(async ({ ctx }) => {
-    await assertCanCreateWorkflow(ctx.auth.user);
+    const user = ctx.auth.user;
+    const plan = await getPlan(user);
 
-    return prisma.workflow.create({
-      data: {
-        name: generateSlug(3),
-        userId: ctx.auth.user.id,
-        nodes: {
-          create: {
-            type: NodeType.INITIAL,
-            position: {
-              x: 0,
-              y: 0,
+    // Locked so parallel creates cannot all pass the same count.
+    return prisma.$transaction(async (tx) => {
+      await lockUser(tx, user.id, "wait");
+      await assertCanCreateWorkflow(user, tx, plan);
+
+      return tx.workflow.create({
+        data: {
+          name: generateSlug(3),
+          userId: ctx.auth.user.id,
+          nodes: {
+            create: {
+              type: NodeType.INITIAL,
+              position: {
+                x: 0,
+                y: 0,
+              },
+              name: NodeType.INITIAL,
             },
-            name: NodeType.INITIAL,
           },
         },
-      },
-    });
+      });
+    }, LOCKED_TRANSACTION);
   }),
   remove: protectedProcedure
     .input(z.object({ id: z.string() }))

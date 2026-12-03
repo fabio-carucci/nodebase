@@ -35,9 +35,15 @@ export const getUsage = async (userId: string) => {
   return { workflows, credentials, executionsToday };
 };
 
-export const assertCanCreateWorkflow = async (user: PlanUser) => {
-  const limit = PLAN_LIMITS[await getPlan(user)].workflows;
-  const count = await prisma.workflow.count({
+type CountDb = Pick<Prisma.TransactionClient, "workflow" | "credential">;
+
+export const assertCanCreateWorkflow = async (
+  user: PlanUser,
+  db: CountDb = prisma,
+  plan?: Plan,
+) => {
+  const limit = PLAN_LIMITS[plan ?? (await getPlan(user))].workflows;
+  const count = await db.workflow.count({
     where: { userId: user.id, isSample: false },
   });
 
@@ -50,11 +56,15 @@ export const assertCanCreateWorkflow = async (user: PlanUser) => {
   }
 };
 
-export const assertCanCreateCredential = async (user: PlanUser) => {
-  const limit = PLAN_LIMITS[await getPlan(user)].credentials;
+export const assertCanCreateCredential = async (
+  user: PlanUser,
+  db: CountDb = prisma,
+  plan?: Plan,
+) => {
+  const limit = PLAN_LIMITS[plan ?? (await getPlan(user))].credentials;
   if (limit === null) return;
 
-  const count = await prisma.credential.count({ where: { userId: user.id } });
+  const count = await db.credential.count({ where: { userId: user.id } });
   if (count >= limit) {
     forbid(`Free plan: up to ${limit} credentials. Upgrade to Pro for more.`);
   }

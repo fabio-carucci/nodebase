@@ -1,19 +1,22 @@
 import "server-only";
 import { createId } from "@paralleldrive/cuid2";
-import { TRPCError } from "@trpc/server";
 import { getPlan, type PlanUser } from "@/features/plans/server/get-plan";
 import { assertCanExecute } from "@/features/plans/server/usage";
+import {
+  LOCKED_TRANSACTION,
+  lockUser,
+} from "@/features/plans/server/user-lock";
 import { ExecutionStatus, ExecutionTrigger } from "@/generated/prisma/enums";
 import { inngest } from "@/inngest/client";
 import prisma from "@/lib/database";
 
 /**
  * The only way to start a workflow run. The limits are checked and the run is
- * recorded in one transaction holding a per-user lock: checked first and
+ * recorded in one transaction holding the user's lock: checked first and
  * recorded later by Inngest, parallel requests would all pass the same count.
- * A second start while the lock is held is refused at once rather than queued,
- * so a burst cannot exhaust the connection pool. The global cap is counted
- * without a lock and can overshoot slightly under concurrency.
+ * Manual runs refuse at once while the lock is held; webhook runs wait for it,
+ * since Google Forms does not retry. The global cap is counted without a lock
+ * and can overshoot slightly under concurrency.
  */
 export const startExecution = async (
   user: PlanUser,
@@ -27,20 +30,12 @@ export const startExecution = async (
   const plan = await getPlan(user);
 
   await prisma.$transaction(async (tx) => {
-    const [{ locked }] = await tx.$queryRaw<{ locked: boolean }[]>`
-      SELECT pg_try_advisory_xact_lock(hashtext(${user.id})) AS locked`;
-    if (!locked) {
-      throw new TRPCError({
-        code: "TOO_MANY_REQUESTS",
-        message: "Another run is starting. Try again in a moment.",
-      });
-    }
-
+    await lockUser(tx, user.id, via === "webhook" ? "wait" : "try");
     await assertCanExecute(user, { via, workflowId }, tx, plan);
     await tx.execution.create({
       data: { workflowId, userId: user.id, inngestEventId, trigger },
     });
-  });
+  }, LOCKED_TRANSACTION);
 
   try {
     await inngest.send({

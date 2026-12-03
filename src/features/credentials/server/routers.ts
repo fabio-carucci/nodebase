@@ -1,7 +1,12 @@
 import { TRPCError } from "@trpc/server";
 import z from "zod";
 import { PAGINATION } from "@/config/constants";
+import { getPlan } from "@/features/plans/server/get-plan";
 import { assertCanCreateCredential } from "@/features/plans/server/usage";
+import {
+  LOCKED_TRANSACTION,
+  lockUser,
+} from "@/features/plans/server/user-lock";
 import { CredentialType } from "@/generated/prisma/enums";
 import prisma from "@/lib/database";
 import { encrypt } from "@/lib/encryption";
@@ -19,17 +24,24 @@ export const credentialsRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       const { name, type, value } = input;
 
-      await assertCanCreateCredential(ctx.auth.user);
+      const user = ctx.auth.user;
+      const plan = await getPlan(user);
 
-      return prisma.credential.create({
-        data: {
-          name,
-          userId: ctx.auth.user.id,
-          type,
-          value: encrypt(value),
-        },
-        omit: { value: true },
-      });
+      // Locked so parallel creates cannot all pass the same count.
+      return prisma.$transaction(async (tx) => {
+        await lockUser(tx, user.id, "wait");
+        await assertCanCreateCredential(user, tx, plan);
+
+        return tx.credential.create({
+          data: {
+            name,
+            userId: ctx.auth.user.id,
+            type,
+            value: encrypt(value),
+          },
+          omit: { value: true },
+        });
+      }, LOCKED_TRANSACTION);
     }),
   remove: protectedProcedure
     .input(z.object({ id: z.string() }))
