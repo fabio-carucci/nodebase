@@ -1,3 +1,4 @@
+import { NonRetriableError } from "inngest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { NodeExecutorParams } from "../types";
 import { anthropicExecutor } from "./anthropic/executor";
@@ -9,8 +10,9 @@ vi.mock("@ai-sdk/anthropic", () => ({
   createAnthropic: (options: unknown) => createAnthropic(options),
 }));
 
+const generateText = vi.fn();
 vi.mock("ai", () => ({
-  generateText: async () => ({ text: "summary" }),
+  generateText: (args: unknown) => generateText(args),
 }));
 
 const getCredentialValue = vi.fn();
@@ -43,6 +45,8 @@ describe("AI executor credentials", () => {
     createAnthropic.mockReset();
     createAnthropic.mockReturnValue(() => ({}));
     getCredentialValue.mockReset();
+    generateText.mockReset();
+    generateText.mockResolvedValue({ text: "summary" });
     delete process.env.ANTHROPIC_API_KEY;
   });
 
@@ -75,5 +79,27 @@ describe("AI executor credentials", () => {
 
     await expect(result).rejects.toThrow(/credential/i);
     expect(createAnthropic).not.toHaveBeenCalled();
+  });
+
+  it("does not retry a provider error that cannot succeed", async () => {
+    getCredentialValue.mockResolvedValue("sk-wrong");
+    generateText.mockRejectedValue(
+      Object.assign(new Error("Invalid API key"), { isRetryable: false }),
+    );
+
+    const { result } = run({ credentialId: "c1" });
+
+    await expect(result).rejects.toBeInstanceOf(NonRetriableError);
+  });
+
+  it("lets Inngest retry a transient provider error", async () => {
+    getCredentialValue.mockResolvedValue("sk-user");
+    generateText.mockRejectedValue(
+      Object.assign(new Error("Overloaded"), { isRetryable: true }),
+    );
+
+    const { result } = run({ credentialId: "c1" });
+
+    await expect(result).rejects.not.toBeInstanceOf(NonRetriableError);
   });
 });

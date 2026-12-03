@@ -3,6 +3,7 @@ import { generateText } from "ai";
 import Handlebars from "handlebars";
 import { NonRetriableError } from "inngest";
 import { getCredentialValue } from "@/features/credentials/server/get-credential-value";
+import { toNonRetriableIfFinal } from "@/features/executions/lib/ai-errors";
 import type { NodeExecutor } from "@/features/executions/types";
 import { CredentialType } from "@/generated/prisma/enums";
 import { geminiChannel } from "@/inngest/channels/gemini";
@@ -80,16 +81,20 @@ export const geminiExecutor: NodeExecutor<GeminiData> = async ({
           type: CredentialType.GEMINI,
         });
         const google = createGoogleGenerativeAI({ apiKey });
-        const result = await generateText({
-          model: google(data.model || AVAILABLE_MODELS[0]),
-          ...input,
-          telemetry: {
-            isEnabled: true,
-            recordInputs: true,
-            recordOutputs: true,
-          },
-        });
-        return { text: result.text };
+        try {
+          const result = await generateText({
+            model: google(data.model || AVAILABLE_MODELS[0]),
+            ...input,
+            telemetry: {
+              isEnabled: true,
+              recordInputs: true,
+              recordOutputs: true,
+            },
+          });
+          return { text: result.text };
+        } catch (error) {
+          throw toNonRetriableIfFinal(error);
+        }
       },
       { instructions: systemPrompt, prompt: userPrompt },
     );
