@@ -4,6 +4,7 @@ import { getExecutor } from "@/features/executions/lib/executor-registry";
 import { capJson } from "@/features/executions/lib/json-cap";
 import { createNodeReporter } from "@/features/executions/lib/node-reporter";
 import { failExecution } from "@/features/executions/server/fail-execution";
+import { failUnstartedExecutions } from "@/features/executions/server/fail-unstarted-executions";
 import { markRunCancelled } from "@/features/executions/server/mark-run-cancelled";
 import { Prisma } from "@/generated/prisma/client";
 import {
@@ -139,5 +140,13 @@ export const cleanupInactiveGuests = inngest.createFunction(
   async ({ step }) =>
     step.run("delete-inactive-guests", async () => ({
       deleted: await deleteInactiveGuests(),
+    })),
+);
+
+export const failUnstartedRuns = inngest.createFunction(
+  { id: "fail-unstarted-runs", triggers: { cron: "*/15 * * * *" } },
+  async ({ step }) =>
+    step.run("fail-unstarted-runs", async () => ({
+      failed: await failUnstartedExecutions(),
     })),
 );
