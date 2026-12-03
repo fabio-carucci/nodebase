@@ -10,22 +10,18 @@ export const stripeTriggerExecutor: NodeExecutor<StripeTriggerData> = async ({
   step,
   publish,
 }) => {
-  await publish(stripeTriggerChannel({ userId }).status, {
-    nodeId,
-    status: "loading",
-  });
-
   try {
-    const result = await step.run("stripe-trigger", async () => {
+    return await step.run("stripe-trigger", async () => {
+      await publish(stripeTriggerChannel({ userId }).status, {
+        nodeId,
+        status: "loading",
+      });
+      await publish(stripeTriggerChannel({ userId }).status, {
+        nodeId,
+        status: "success",
+      });
       return context;
     });
-
-    await publish(stripeTriggerChannel({ userId }).status, {
-      nodeId,
-      status: "success",
-    });
-
-    return result;
   } catch (error) {
     await publish(stripeTriggerChannel({ userId }).status, {
       nodeId,

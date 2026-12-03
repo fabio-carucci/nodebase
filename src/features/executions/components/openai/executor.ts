@@ -4,6 +4,7 @@ import Handlebars from "handlebars";
 import { NonRetriableError } from "inngest";
 import { getCredentialValue } from "@/features/credentials/server/get-credential-value";
 import { toNonRetriableIfFinal } from "@/features/executions/lib/ai-errors";
+import { aiTelemetry } from "@/features/executions/lib/ai-telemetry";
 import type { NodeExecutor } from "@/features/executions/types";
 import { CredentialType } from "@/generated/prisma/enums";
 import { openaiChannel } from "@/inngest/channels/openai";
@@ -32,11 +33,6 @@ export const openaiExecutor: NodeExecutor<OpenaiData> = async ({
   step,
   publish,
 }) => {
-  await publish(openaiChannel({ userId }).status, {
-    nodeId,
-    status: "loading",
-  });
-
   if (!data.variableName) {
     await publish(openaiChannel({ userId }).status, {
       nodeId,
@@ -75,6 +71,10 @@ export const openaiExecutor: NodeExecutor<OpenaiData> = async ({
     const { text } = await step.ai.wrap(
       "openai-generate-text",
       async (input: { instructions: string; prompt: string }) => {
+        await publish(openaiChannel({ userId }).status, {
+          nodeId,
+          status: "loading",
+        });
         const apiKey = await getCredentialValue({
           credentialId,
           userId,
@@ -85,11 +85,11 @@ export const openaiExecutor: NodeExecutor<OpenaiData> = async ({
           const result = await generateText({
             model: openai(data.model || AVAILABLE_MODELS[0]),
             ...input,
-            telemetry: {
-              isEnabled: true,
-              recordInputs: true,
-              recordOutputs: true,
-            },
+            telemetry: aiTelemetry("openai-node"),
+          });
+          await publish(openaiChannel({ userId }).status, {
+            nodeId,
+            status: "success",
           });
           return { text: result.text };
         } catch (error) {
@@ -98,11 +98,6 @@ export const openaiExecutor: NodeExecutor<OpenaiData> = async ({
       },
       { instructions: systemPrompt, prompt: userPrompt },
     );
-
-    await publish(openaiChannel({ userId }).status, {
-      nodeId,
-      status: "success",
-    });
 
     return {
       ...context,

@@ -4,6 +4,7 @@ import Handlebars from "handlebars";
 import { NonRetriableError } from "inngest";
 import { getCredentialValue } from "@/features/credentials/server/get-credential-value";
 import { toNonRetriableIfFinal } from "@/features/executions/lib/ai-errors";
+import { aiTelemetry } from "@/features/executions/lib/ai-telemetry";
 import type { NodeExecutor } from "@/features/executions/types";
 import { CredentialType } from "@/generated/prisma/enums";
 import { geminiChannel } from "@/inngest/channels/gemini";
@@ -32,11 +33,6 @@ export const geminiExecutor: NodeExecutor<GeminiData> = async ({
   step,
   publish,
 }) => {
-  await publish(geminiChannel({ userId }).status, {
-    nodeId,
-    status: "loading",
-  });
-
   if (!data.variableName) {
     await publish(geminiChannel({ userId }).status, {
       nodeId,
@@ -75,6 +71,10 @@ export const geminiExecutor: NodeExecutor<GeminiData> = async ({
     const { text } = await step.ai.wrap(
       "gemini-generate-text",
       async (input: { instructions: string; prompt: string }) => {
+        await publish(geminiChannel({ userId }).status, {
+          nodeId,
+          status: "loading",
+        });
         const apiKey = await getCredentialValue({
           credentialId,
           userId,
@@ -85,11 +85,11 @@ export const geminiExecutor: NodeExecutor<GeminiData> = async ({
           const result = await generateText({
             model: google(data.model || AVAILABLE_MODELS[0]),
             ...input,
-            telemetry: {
-              isEnabled: true,
-              recordInputs: true,
-              recordOutputs: true,
-            },
+            telemetry: aiTelemetry("gemini-node"),
+          });
+          await publish(geminiChannel({ userId }).status, {
+            nodeId,
+            status: "success",
           });
           return { text: result.text };
         } catch (error) {
@@ -98,11 +98,6 @@ export const geminiExecutor: NodeExecutor<GeminiData> = async ({
       },
       { instructions: systemPrompt, prompt: userPrompt },
     );
-
-    await publish(geminiChannel({ userId }).status, {
-      nodeId,
-      status: "success",
-    });
 
     return {
       ...context,

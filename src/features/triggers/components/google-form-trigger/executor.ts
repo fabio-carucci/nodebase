@@ -6,22 +6,18 @@ type GoogleFormTriggerData = Record<string, unknown>;
 export const googleFormTriggerExecutor: NodeExecutor<
   GoogleFormTriggerData
 > = async ({ nodeId, userId, context, step, publish }) => {
-  await publish(googleFormTriggerChannel({ userId }).status, {
-    nodeId,
-    status: "loading",
-  });
-
   try {
-    const result = await step.run("google-form-trigger", async () => {
+    return await step.run("google-form-trigger", async () => {
+      await publish(googleFormTriggerChannel({ userId }).status, {
+        nodeId,
+        status: "loading",
+      });
+      await publish(googleFormTriggerChannel({ userId }).status, {
+        nodeId,
+        status: "success",
+      });
       return context;
     });
-
-    await publish(googleFormTriggerChannel({ userId }).status, {
-      nodeId,
-      status: "success",
-    });
-
-    return result;
   } catch (error) {
     await publish(googleFormTriggerChannel({ userId }).status, {
       nodeId,

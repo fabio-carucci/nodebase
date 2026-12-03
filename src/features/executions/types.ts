@@ -11,6 +11,10 @@ export interface NodeExecutorParams<TData = Record<string, unknown>> {
   userId: string;
   context: WorkflowContext;
   step: StepTools;
+  /**
+   * Publish node statuses from inside a step callback: code outside steps runs
+   * again every time Inngest resumes the function, and would re-send them.
+   */
   publish: typeof inngest.realtime.publish;
 }
 
