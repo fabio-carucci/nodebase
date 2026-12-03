@@ -26,12 +26,13 @@ export const httpRequestExecutor: NodeExecutor<HttpRequestData> = async ({
   step,
   publish,
 }) => {
-  await publish(httpRequestChannel({ userId }).status, {
-    nodeId,
-    status: "loading",
-  });
   try {
-    const result = await step.run("http-request", async () => {
+    return await step.run("http-request", async () => {
+      await publish(httpRequestChannel({ userId }).status, {
+        nodeId,
+        status: "loading",
+      });
+
       if (!data.endpoint) {
         await publish(httpRequestChannel({ userId }).status, {
           nodeId,
@@ -105,18 +106,16 @@ export const httpRequestExecutor: NodeExecutor<HttpRequestData> = async ({
         },
       };
 
+      await publish(httpRequestChannel({ userId }).status, {
+        nodeId,
+        status: "success",
+      });
+
       return {
         ...context,
         [data.variableName]: responsePayload,
       };
     });
-
-    await publish(httpRequestChannel({ userId }).status, {
-      nodeId,
-      status: "success",
-    });
-
-    return result;
   } catch (error) {
     await publish(httpRequestChannel({ userId }).status, {
       nodeId,

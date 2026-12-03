@@ -33,11 +33,6 @@ export const geminiExecutor: NodeExecutor<GeminiData> = async ({
   step,
   publish,
 }) => {
-  await publish(geminiChannel({ userId }).status, {
-    nodeId,
-    status: "loading",
-  });
-
   if (!data.variableName) {
     await publish(geminiChannel({ userId }).status, {
       nodeId,
@@ -76,6 +71,10 @@ export const geminiExecutor: NodeExecutor<GeminiData> = async ({
     const { text } = await step.ai.wrap(
       "gemini-generate-text",
       async (input: { instructions: string; prompt: string }) => {
+        await publish(geminiChannel({ userId }).status, {
+          nodeId,
+          status: "loading",
+        });
         const apiKey = await getCredentialValue({
           credentialId,
           userId,
@@ -88,6 +87,10 @@ export const geminiExecutor: NodeExecutor<GeminiData> = async ({
             ...input,
             telemetry: aiTelemetry("gemini-node"),
           });
+          await publish(geminiChannel({ userId }).status, {
+            nodeId,
+            status: "success",
+          });
           return { text: result.text };
         } catch (error) {
           throw toNonRetriableIfFinal(error);
@@ -95,11 +98,6 @@ export const geminiExecutor: NodeExecutor<GeminiData> = async ({
       },
       { instructions: systemPrompt, prompt: userPrompt },
     );
-
-    await publish(geminiChannel({ userId }).status, {
-      nodeId,
-      status: "success",
-    });
 
     return {
       ...context,

@@ -33,11 +33,6 @@ export const anthropicExecutor: NodeExecutor<AnthropicData> = async ({
   step,
   publish,
 }) => {
-  await publish(anthropicChannel({ userId }).status, {
-    nodeId,
-    status: "loading",
-  });
-
   if (!data.variableName) {
     await publish(anthropicChannel({ userId }).status, {
       nodeId,
@@ -76,6 +71,10 @@ export const anthropicExecutor: NodeExecutor<AnthropicData> = async ({
     const { text } = await step.ai.wrap(
       "anthropic-generate-text",
       async (input: { instructions: string; prompt: string }) => {
+        await publish(anthropicChannel({ userId }).status, {
+          nodeId,
+          status: "loading",
+        });
         const apiKey = await getCredentialValue({
           credentialId,
           userId,
@@ -88,6 +87,10 @@ export const anthropicExecutor: NodeExecutor<AnthropicData> = async ({
             ...input,
             telemetry: aiTelemetry("anthropic-node"),
           });
+          await publish(anthropicChannel({ userId }).status, {
+            nodeId,
+            status: "success",
+          });
           return { text: result.text };
         } catch (error) {
           throw toNonRetriableIfFinal(error);
@@ -95,11 +98,6 @@ export const anthropicExecutor: NodeExecutor<AnthropicData> = async ({
       },
       { instructions: systemPrompt, prompt: userPrompt },
     );
-
-    await publish(anthropicChannel({ userId }).status, {
-      nodeId,
-      status: "success",
-    });
 
     return {
       ...context,

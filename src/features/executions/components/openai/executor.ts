@@ -33,11 +33,6 @@ export const openaiExecutor: NodeExecutor<OpenaiData> = async ({
   step,
   publish,
 }) => {
-  await publish(openaiChannel({ userId }).status, {
-    nodeId,
-    status: "loading",
-  });
-
   if (!data.variableName) {
     await publish(openaiChannel({ userId }).status, {
       nodeId,
@@ -76,6 +71,10 @@ export const openaiExecutor: NodeExecutor<OpenaiData> = async ({
     const { text } = await step.ai.wrap(
       "openai-generate-text",
       async (input: { instructions: string; prompt: string }) => {
+        await publish(openaiChannel({ userId }).status, {
+          nodeId,
+          status: "loading",
+        });
         const apiKey = await getCredentialValue({
           credentialId,
           userId,
@@ -88,6 +87,10 @@ export const openaiExecutor: NodeExecutor<OpenaiData> = async ({
             ...input,
             telemetry: aiTelemetry("openai-node"),
           });
+          await publish(openaiChannel({ userId }).status, {
+            nodeId,
+            status: "success",
+          });
           return { text: result.text };
         } catch (error) {
           throw toNonRetriableIfFinal(error);
@@ -95,11 +98,6 @@ export const openaiExecutor: NodeExecutor<OpenaiData> = async ({
       },
       { instructions: systemPrompt, prompt: userPrompt },
     );
-
-    await publish(openaiChannel({ userId }).status, {
-      nodeId,
-      status: "success",
-    });
 
     return {
       ...context,
