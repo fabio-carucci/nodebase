@@ -46,12 +46,17 @@ const tx = {
 };
 const created: unknown[] = [];
 const updated: unknown[] = [];
+const deleted: unknown[] = [];
 vi.mock("@/lib/database", () => ({
   default: {
     $transaction: (fn: (t: typeof tx) => unknown, _options?: unknown) => fn(tx),
     execution: {
       update: (args: unknown) => {
         updated.push(args);
+        return Promise.resolve({});
+      },
+      delete: (args: unknown) => {
+        deleted.push(args);
         return Promise.resolve({});
       },
     },
@@ -71,11 +76,23 @@ vi.mock("@/inngest/client", () => ({
 
 const user = { id: "u1" };
 
+// The shape the pg driver adapter gives a unique violation.
+const uniqueViolation = (index: string) =>
+  new Prisma.PrismaClientKnownRequestError("unique", {
+    code: "P2002",
+    clientVersion: "test",
+    meta: {
+      modelName: "Execution",
+      driverAdapterError: { cause: { constraint: { index } } },
+    },
+  });
+
 describe("startExecution", () => {
   beforeEach(() => {
     calls.length = 0;
     created.length = 0;
     updated.length = 0;
+    deleted.length = 0;
     sent.length = 0;
     assertCanExecute.mockReset();
     sendImpl = async () => ({ ids: ["e"] });
@@ -156,10 +173,7 @@ describe("startExecution", () => {
     });
     expect(first).toMatch(/^w1-/);
 
-    createError = new Prisma.PrismaClientKnownRequestError("unique", {
-      code: "P2002",
-      clientVersion: "test",
-    });
+    createError = uniqueViolation("execution_inngestEventId_key");
     const again = await startExecution(user, {
       via: "webhook",
       workflowId: "w1",
@@ -169,5 +183,27 @@ describe("startExecution", () => {
     expect(again).toBeInstanceOf(DuplicateRunError);
     expect((again as DuplicateRunError).inngestEventId).toBe(first);
     expect(sent).toHaveLength(1);
+  });
+
+  it("does not mistake another unique violation for a redelivery", async () => {
+    createError = uniqueViolation("execution_pkey");
+    const error = await startExecution(user, {
+      via: "webhook",
+      workflowId: "w1",
+      eventKey: "evt_2",
+    }).catch((e: unknown) => e);
+    expect(error).not.toBeInstanceOf(DuplicateRunError);
+  });
+
+  it("forgets a keyed run it could not send, so a redelivery can start it", async () => {
+    sendImpl = () => Promise.reject(new Error("inngest down"));
+    const error = await startExecution(user, {
+      via: "webhook",
+      workflowId: "w1",
+      eventKey: "evt_3",
+    }).catch((e: unknown) => e);
+    expect((error as Error).message).toBe("inngest down");
+    expect(deleted).toHaveLength(1);
+    expect(updated).toHaveLength(0);
   });
 });
