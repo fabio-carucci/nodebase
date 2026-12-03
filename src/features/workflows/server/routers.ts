@@ -80,7 +80,7 @@ export const workflowsRouter = createTRPCRouter({
     )
     .mutation(async ({ input, ctx }) => {
       const { id, nodes, edges } = input;
-      const workflow = prisma.workflow.findUniqueOrThrow({
+      const workflow = await prisma.workflow.findUniqueOrThrow({
         where: {
           id,
           userId: ctx.auth.user.id,
