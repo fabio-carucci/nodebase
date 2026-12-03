@@ -35,7 +35,7 @@ Workflows only run with the Inngest Dev Server up. ngrok is needed only to recei
 | AI               | AI SDK 7 with the OpenAI, Anthropic and Google providers                                                               |
 | Editor           | React Flow (`@xyflow/react`), Jotai for editor state                                                                   |
 | UI               | shadcn/ui in `src/components/ui`, Tailwind v4, lucide icons                                                            |
-| Monitoring       | Sentry                                                                                                                 |
+| Monitoring       | Sentry, only when `NODE_ENV` is `production` (Vercel production and previews, a local `next start`)                    |
 | Lint and format  | Biome                                                                                                                  |
 
 Next.js 16 differs from what models remember: before using a Next.js API, read its page in the docs bundled with the installed version, `node_modules/next/dist/docs/`.
@@ -56,6 +56,7 @@ src/
 
 - Every tRPC query and mutation filters by `ctx.auth.user.id`. `protectedProcedure` requires a session; `premiumProcedure` also requires an active Polar subscription.
 - Pages prefetch on the server and render through `HydrateClient` with Suspense and an error boundary; lists use `src/components/entity-components.tsx`.
+- Every dashboard page sits in `PageContainer` (lists through `EntityContainer`), so lists, forms and details keep the same width and edges. Node dialogs use `max-h-[90vh] overflow-y-auto` so their actions stay on screen.
 - A node lives in its own folder under `src/features/executions/components/` or `src/features/triggers/components/`, with `node.tsx`, `dialog.tsx`, `executor.ts` and `actions.ts`. Adding one also means a `NodeType` value and migration, a channel in `src/inngest/channels/` made with `createNodeStatusChannel`, and an entry in `executor-registry.ts`, `src/config/node-components.ts` and `src/components/node-selector.tsx`.
 - Realtime channels are per user (`user:<id>:<node>`). Subscription tokens come only from `createNodeStatusToken`, which reads the session. Executors publish with `inngest.realtime.publish`: `step.realtime.publish` would add a step per status change.
 - AI executors get keys only through `getCredentialValue`, which checks the owner and the provider type, and only inside `step.ai.wrap`. They never read provider keys from the environment: the AI SDK providers fall back to `OPENAI_API_KEY` and friends when given no key, so a node without a credential must fail before a provider is created.
