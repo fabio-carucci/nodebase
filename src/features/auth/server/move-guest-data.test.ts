@@ -10,12 +10,22 @@ const record =
     ops.push([op, args]);
     return Promise.resolve(result);
   };
+let ownWorkflows = 0;
+let ownCredentials = 0;
 const tx = {
   workflow: {
+    count: (args: unknown) => {
+      ops.push(["workflow.count", args]);
+      return Promise.resolve(ownWorkflows);
+    },
     deleteMany: record("workflow.deleteMany", { count: 0 }),
     updateMany: record("workflow.updateMany", { count: 0 }),
   },
   credential: {
+    count: (args: unknown) => {
+      ops.push(["credential.count", args]);
+      return Promise.resolve(ownCredentials);
+    },
     updateMany: record("credential.updateMany", { count: 0 }),
   },
 };
@@ -28,12 +38,14 @@ const guestCreatedAt = new Date("2026-12-03T10:00:00Z");
 describe("moveGuestData", () => {
   beforeEach(() => {
     ops.length = 0;
+    ownWorkflows = 0;
+    ownCredentials = 0;
   });
 
   it("drops the new account's fresh samples and moves everything of the guest", async () => {
     await moveGuestData({ from: "guest", to: "new", guestCreatedAt });
 
-    expect(ops[0]).toEqual([
+    expect(ops).toContainEqual([
       "workflow.deleteMany",
       {
         where: {
@@ -68,11 +80,33 @@ describe("moveGuestData", () => {
   });
 });
 
+describe("moveGuestData target check", () => {
+  beforeEach(() => {
+    ops.length = 0;
+  });
+
+  it("moves nothing into an account that already has its own data", async () => {
+    ownWorkflows = 1;
+    await moveGuestData({ from: "guest", to: "existing", guestCreatedAt });
+
+    expect(
+      ops.some(
+        ([op]) => op.endsWith("updateMany") || op.endsWith("deleteMany"),
+      ),
+    ).toBe(false);
+    ownWorkflows = 0;
+  });
+});
+
 describe("isFreshAccount", () => {
   const now = new Date("2026-12-03T12:00:00Z");
 
   it("accepts an account created by this sign-up", () => {
     expect(isFreshAccount(new Date("2026-12-03T11:59:30Z"), now)).toBe(true);
+  });
+
+  it("rejects a creation time in the future", () => {
+    expect(isFreshAccount(new Date("2026-12-03T12:10:00Z"), now)).toBe(false);
   });
 
   it("rejects an existing account", () => {

@@ -8,8 +8,10 @@ const FRESH_ACCOUNT_MS = 5 * 60 * 1000;
  * existing account on sign-in would let anyone who plants a guest session in a
  * victim's browser push workflows and credentials into the victim's account.
  */
-export const isFreshAccount = (createdAt: Date, now = new Date()) =>
-  now.getTime() - new Date(createdAt).getTime() < FRESH_ACCOUNT_MS;
+export const isFreshAccount = (createdAt: Date, now = new Date()) => {
+  const age = now.getTime() - new Date(createdAt).getTime();
+  return Number.isFinite(age) && age >= 0 && age < FRESH_ACCOUNT_MS;
+};
 
 /**
  * Hands a guest's workflows and credentials (executions follow their workflow)
@@ -26,6 +28,13 @@ export const moveGuestData = async ({
   guestCreatedAt: Date;
 }) => {
   await prisma.$transaction(async (tx) => {
+    // Checked here too, so no caller can merge into an account in use.
+    const [ownWorkflows, ownCredentials] = await Promise.all([
+      tx.workflow.count({ where: { userId: to, isSample: false } }),
+      tx.credential.count({ where: { userId: to } }),
+    ]);
+    if (ownWorkflows > 0 || ownCredentials > 0) return;
+
     await tx.workflow.deleteMany({
       where: { userId: to, isSample: true, createdAt: { gte: guestCreatedAt } },
     });
