@@ -81,4 +81,15 @@ describe("createNodeReporter", () => {
     expect(error.message).toBe("OpenAI Node: select a credential");
     expect(upsert.mock.calls[0][0].update).toMatchObject({ status: "FAILED" });
   });
+
+  it("reports a failure once even when the outer catch reports it again", async () => {
+    const { publish, report } = make();
+    const failure = await report.fail(
+      "HTTP Request Node: No endpoint configured",
+    );
+    await report.error(failure);
+
+    expect(publish).toHaveBeenCalledTimes(1);
+    expect(upsert).toHaveBeenCalledTimes(1);
+  });
 });

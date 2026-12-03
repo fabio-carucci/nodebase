@@ -46,7 +46,12 @@ export const createNodeReporter = ({
     });
   const status = channel({ userId }).status;
 
+  // A failure raised inside a step with fail() reaches the executor's outer
+  // catch too; the first report wins.
+  let errorReported = false;
   const error = async (cause: unknown) => {
+    if (errorReported) return;
+    errorReported = true;
     const message = redactSecrets(
       cause instanceof Error ? cause.message : String(cause),
     ) as string;
