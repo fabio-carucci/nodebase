@@ -3,7 +3,12 @@ import { TRPCError } from "@trpc/server";
 import type { Prisma } from "@/generated/prisma/client";
 import { ExecutionTrigger } from "@/generated/prisma/enums";
 import prisma from "@/lib/database";
-import { GLOBAL_EXECUTIONS_PER_DAY, PLAN_LIMITS, type Plan } from "../limits";
+import {
+  GLOBAL_EXECUTIONS_PER_DAY,
+  GUEST_EXECUTIONS_PER_DAY,
+  PLAN_LIMITS,
+  type Plan,
+} from "../limits";
 import { getPlan, type PlanUser } from "./get-plan";
 
 export const startOfUtcDay = (now = new Date()) =>
@@ -66,6 +71,14 @@ export const assertCanExecute = async (
   }
   if ((await todayRuns({}, db)) >= GLOBAL_EXECUTIONS_PER_DAY) {
     forbid("Runs are paused right now.");
+  }
+
+  if (
+    user.isAnonymous &&
+    (await todayRuns({ workflow: { user: { isAnonymous: true } } }, db)) >=
+      GUEST_EXECUTIONS_PER_DAY
+  ) {
+    forbid("Guest runs are paused for today. Create an account to keep going.");
   }
 
   const limits = PLAN_LIMITS[plan ?? (await getPlan(user))];

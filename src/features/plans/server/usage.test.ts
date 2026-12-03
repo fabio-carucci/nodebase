@@ -27,10 +27,14 @@ const user = { id: "u1" };
 
 // Execution counts: the global one has no workflow filter, the user's has
 // workflow.userId, the per-workflow webhook one has workflowId.
-const setExecutions = ({ global = 0, mine = 0, webhooks = 0 }) =>
+const setExecutions = ({ global = 0, mine = 0, webhooks = 0, guests = 0 }) =>
   executionCount.mockImplementation(async ({ where }: CountArgs) => {
     if ("workflowId" in where) return webhooks;
-    if ("workflow" in where) return mine;
+    const workflow = where.workflow as
+      | { userId?: string; user?: unknown }
+      | undefined;
+    if (workflow?.user) return guests;
+    if (workflow) return mine;
     return global;
   });
 
@@ -85,6 +89,21 @@ describe("assertCanExecute", () => {
     await expect(
       assertCanExecute(user, { via: "manual", workflowId: "w1" }),
     ).rejects.toThrow("Runs are paused right now.");
+  });
+
+  it("pauses guests at the shared guest cap, not real users", async () => {
+    setExecutions({ guests: 500 });
+    await expect(
+      assertCanExecute(
+        { id: "g1", isAnonymous: true },
+        { via: "manual", workflowId: "w1" },
+      ),
+    ).rejects.toThrow(
+      "Guest runs are paused for today. Create an account to keep going.",
+    );
+    await expect(
+      assertCanExecute(user, { via: "manual", workflowId: "w1" }),
+    ).resolves.toBeUndefined();
   });
 
   it("refuses webhook runs on Free", async () => {

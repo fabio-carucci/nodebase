@@ -27,3 +27,7 @@ export const PLAN_LIMITS: Record<
 };
 
 export const GLOBAL_EXECUTIONS_PER_DAY = 2000;
+
+// Guests are free to create, so they share their own daily bucket: rotating
+// guest accounts cannot use up the global cap that registered users rely on.
+export const GUEST_EXECUTIONS_PER_DAY = 500;
