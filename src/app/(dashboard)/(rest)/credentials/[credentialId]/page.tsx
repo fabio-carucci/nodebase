@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { ErrorBoundary } from "react-error-boundary";
+import { PageContainer } from "@/components/entity-components";
 import { CredentialView } from "@/features/credentials/components/credential";
 import {
   CredentialsError,
@@ -20,17 +21,15 @@ const CredentialsIdPage = async ({ params }: Props) => {
   prefetchCredential(credentialId);
 
   return (
-    <div className="p-4 md:px-10 md:py-6 h-full">
-      <div className="mx-auto max-w-3xl w-full flex flex-col gap-y-8 h-full">
-        <HydrateClient>
-          <ErrorBoundary fallback={<CredentialsError />}>
-            <Suspense fallback={<CredentialsLoading />}>
-              <CredentialView credentialId={credentialId} />
-            </Suspense>
-          </ErrorBoundary>
-        </HydrateClient>
-      </div>
-    </div>
+    <PageContainer>
+      <HydrateClient>
+        <ErrorBoundary fallback={<CredentialsError />}>
+          <Suspense fallback={<CredentialsLoading />}>
+            <CredentialView credentialId={credentialId} />
+          </Suspense>
+        </ErrorBoundary>
+      </HydrateClient>
+    </PageContainer>
   );
 };
 
