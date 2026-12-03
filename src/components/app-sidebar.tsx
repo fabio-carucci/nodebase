@@ -70,7 +70,7 @@ export const AppSidebar = () => {
       <SidebarHeader>
         <SidebarMenuItem>
           <SidebarMenuButton asChild className="gap-x-4 h-10 px-4">
-            <Link href="/" prefetch>
+            <Link href="/workflows" prefetch>
               <Image src="/logo.svg" alt="Nodebase" width={30} height={30} />
               <span className="text-sm font-semibold">Nodebase</span>
             </Link>
@@ -144,9 +144,12 @@ export const AppSidebar = () => {
           <SidebarMenuItem>
             <SidebarMenuButton
               tooltip="Sign out"
-              onClick={() => {
+              onClick={async () => {
+                // Asked of the session, not the plan query, which may still
+                // be loading: a guest who signs out loses their work.
+                const { data: session } = await authClient.getSession();
                 if (
-                  plan?.isGuest &&
+                  session?.user.isAnonymous &&
                   !window.confirm(
                     "Signing out of a guest session discards your workflows and credentials. Sign out anyway?",
                   )
