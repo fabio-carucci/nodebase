@@ -2,7 +2,10 @@ import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { generateText } from "ai";
 import Handlebars from "handlebars";
 import { NonRetriableError } from "inngest";
+import { getCredentialValue } from "@/features/credentials/server/get-credential-value";
+import { toNonRetriableIfFinal } from "@/features/executions/lib/ai-errors";
 import type { NodeExecutor } from "@/features/executions/types";
+import { CredentialType } from "@/generated/prisma/enums";
 import { geminiChannel } from "@/inngest/channels/gemini";
 import { AVAILABLE_MODELS } from "./models";
 
@@ -15,6 +18,7 @@ Handlebars.registerHelper("json", (context) => {
 
 type GeminiData = {
   variableName?: string;
+  credentialId?: string;
   model?: (typeof AVAILABLE_MODELS)[number];
   systemPrompt?: string;
   userPrompt?: string;
@@ -49,7 +53,17 @@ export const geminiExecutor: NodeExecutor<GeminiData> = async ({
     throw new NonRetriableError("Gemini Node: User prompt is missing");
   }
 
-  // TODO: throw if credential is missing
+  if (!data.credentialId) {
+    await publish(geminiChannel({ userId }).status, {
+      nodeId,
+      status: "error",
+    });
+    throw new NonRetriableError(
+      "Gemini Node: select a credential to run this node",
+    );
+  }
+
+  const { credentialId } = data;
 
   const systemPrompt = data.systemPrompt
     ? Handlebars.compile(data.systemPrompt)(context)
@@ -57,25 +71,30 @@ export const geminiExecutor: NodeExecutor<GeminiData> = async ({
 
   const userPrompt = Handlebars.compile(data.userPrompt)(context);
 
-  // TODO: Fetch credential that user selected
-  const credentialValue = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
-
-  const google = createGoogleGenerativeAI({ apiKey: credentialValue });
-
   try {
     const { text } = await step.ai.wrap(
       "gemini-generate-text",
       async (input: { instructions: string; prompt: string }) => {
-        const result = await generateText({
-          model: google(data.model || AVAILABLE_MODELS[0]),
-          ...input,
-          telemetry: {
-            isEnabled: true,
-            recordInputs: true,
-            recordOutputs: true,
-          },
+        const apiKey = await getCredentialValue({
+          credentialId,
+          userId,
+          type: CredentialType.GEMINI,
         });
-        return { text: result.text };
+        const google = createGoogleGenerativeAI({ apiKey });
+        try {
+          const result = await generateText({
+            model: google(data.model || AVAILABLE_MODELS[0]),
+            ...input,
+            telemetry: {
+              isEnabled: true,
+              recordInputs: true,
+              recordOutputs: true,
+            },
+          });
+          return { text: result.text };
+        } catch (error) {
+          throw toNonRetriableIfFinal(error);
+        }
       },
       { instructions: systemPrompt, prompt: userPrompt },
     );

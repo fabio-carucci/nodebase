@@ -10,6 +10,7 @@ import { AVAILABLE_MODELS } from "./models";
 
 type OpenaiNodeData = {
   variableName?: string;
+  credentialId?: string;
   model?: (typeof AVAILABLE_MODELS)[number];
   systemPrompt?: string;
   userPrompt?: string;

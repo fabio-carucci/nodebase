@@ -41,6 +41,10 @@ import {
 const formSchema = z.object({
   name: z.string().min(1, "Name is required"),
   type: z.enum(CredentialType),
+  value: z.string(),
+});
+
+const createFormSchema = formSchema.extend({
   value: z.string().min(1, "API key is required"),
 });
 
@@ -69,7 +73,6 @@ interface CredentialFormProps {
     id?: string;
     name: string;
     type: CredentialType;
-    value: string;
   };
   isEdit?: boolean;
 }
@@ -84,10 +87,21 @@ export const CredentialForm = ({
   const { handleError, modal } = useUpgradeModal();
 
   const form = useForm<FormValues>({
-    resolver: zodResolver(formSchema),
-    defaultValues: initialData || {
-      name: "",
-      type: CredentialType.OPENAI,
+    resolver: zodResolver(
+      isEdit
+        ? formSchema.refine(
+            (values) => values.type === initialData?.type || !!values.value,
+            {
+              path: ["value"],
+              message:
+                "Enter the new provider's API key when changing the type",
+            },
+          )
+        : createFormSchema,
+    ),
+    defaultValues: {
+      name: initialData?.name ?? "",
+      type: initialData?.type ?? CredentialType.OPENAI,
       value: "",
     },
   });
@@ -96,7 +110,9 @@ export const CredentialForm = ({
     if (isEdit && initialData?.id) {
       await updateCredential.mutateAsync({
         id: initialData.id,
-        ...values,
+        name: values.name,
+        type: values.type,
+        value: values.value || undefined,
       });
     } else {
       await createCredential.mutateAsync(values, {
@@ -179,7 +195,15 @@ export const CredentialForm = ({
                   <FormItem>
                     <FormLabel>API Key</FormLabel>
                     <FormControl>
-                      <Input type="password" placeholder="sk-..." {...field} />
+                      <Input
+                        type="password"
+                        placeholder={
+                          isEdit
+                            ? "Leave empty to keep the current key"
+                            : "sk-..."
+                        }
+                        {...field}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>

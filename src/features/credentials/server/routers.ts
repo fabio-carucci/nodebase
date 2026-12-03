@@ -1,7 +1,9 @@
+import { TRPCError } from "@trpc/server";
 import z from "zod";
 import { PAGINATION } from "@/config/constants";
 import { CredentialType } from "@/generated/prisma/enums";
 import prisma from "@/lib/database";
+import { encrypt } from "@/lib/encryption";
 import {
   createTRPCRouter,
   premiumProcedure,
@@ -25,8 +27,9 @@ export const credentialsRouter = createTRPCRouter({
           name,
           userId: ctx.auth.user.id,
           type,
-          value, // TODO: Consider encrypting in production
+          value: encrypt(value),
         },
+        omit: { value: true },
       });
     }),
   remove: protectedProcedure
@@ -37,6 +40,7 @@ export const credentialsRouter = createTRPCRouter({
           id: input.id,
           userId: ctx.auth.user.id,
         },
+        omit: { value: true },
       });
     }),
   update: protectedProcedure
@@ -45,11 +49,27 @@ export const credentialsRouter = createTRPCRouter({
         id: z.string(),
         name: z.string().min(1, "Name is required"),
         type: z.enum(CredentialType),
-        value: z.string().min(1, "Value is required"),
+        value: z.string().optional(),
       }),
     )
     .mutation(async ({ input, ctx }) => {
       const { id, name, type, value } = input;
+
+      if (!value) {
+        const current = await prisma.credential.findUniqueOrThrow({
+          where: { id, userId: ctx.auth.user.id },
+          select: { type: true },
+        });
+
+        // The stored key belongs to the old provider and would be sent to the
+        // new one.
+        if (current.type !== type) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "Enter the new provider's API key when changing the type",
+          });
+        }
+      }
 
       return prisma.credential.update({
         where: {
@@ -59,8 +79,9 @@ export const credentialsRouter = createTRPCRouter({
         data: {
           name,
           type,
-          value, // TODO: Consider encrypting in production
+          ...(value ? { value: encrypt(value) } : {}),
         },
+        omit: { value: true },
       });
     }),
   getOne: protectedProcedure
@@ -71,6 +92,7 @@ export const credentialsRouter = createTRPCRouter({
           id: input.id,
           userId: ctx.auth.user.id,
         },
+        omit: { value: true },
       });
     }),
   getMany: protectedProcedure
@@ -90,6 +112,7 @@ export const credentialsRouter = createTRPCRouter({
 
       const [items, totalCount] = await Promise.all([
         prisma.credential.findMany({
+          omit: { value: true },
           skip: (page - 1) * pageSize,
           take: pageSize,
           where: {
@@ -138,6 +161,7 @@ export const credentialsRouter = createTRPCRouter({
           userId: ctx.auth.user.id,
           type,
         },
+        omit: { value: true },
         orderBy: {
           updatedAt: "desc",
         },

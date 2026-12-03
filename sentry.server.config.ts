@@ -7,6 +7,10 @@ import * as Sentry from "@sentry/nextjs";
 Sentry.init({
   dsn: "https://5309ac835461a6a84afe13d4f5b3fe70@o4509701383847936.ingest.de.sentry.io/4510217865134160",
 
+  // Local runs (dev server, smoke tests) would otherwise fill the free-plan
+  // quota and send alert emails.
+  enabled: process.env.NODE_ENV === "production",
+
   integrations: [
     // Add the Vercel AI SDK integration to sentry.server.config.ts
     Sentry.vercelAIIntegration({

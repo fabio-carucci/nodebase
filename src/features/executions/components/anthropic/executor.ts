@@ -2,7 +2,10 @@ import { createAnthropic } from "@ai-sdk/anthropic";
 import { generateText } from "ai";
 import Handlebars from "handlebars";
 import { NonRetriableError } from "inngest";
+import { getCredentialValue } from "@/features/credentials/server/get-credential-value";
+import { toNonRetriableIfFinal } from "@/features/executions/lib/ai-errors";
 import type { NodeExecutor } from "@/features/executions/types";
+import { CredentialType } from "@/generated/prisma/enums";
 import { anthropicChannel } from "@/inngest/channels/anthropic";
 import { AVAILABLE_MODELS } from "./models";
 
@@ -15,6 +18,7 @@ Handlebars.registerHelper("json", (context) => {
 
 type AnthropicData = {
   variableName?: string;
+  credentialId?: string;
   model?: (typeof AVAILABLE_MODELS)[number];
   systemPrompt?: string;
   userPrompt?: string;
@@ -49,7 +53,17 @@ export const anthropicExecutor: NodeExecutor<AnthropicData> = async ({
     throw new NonRetriableError("Anthropic Node: User prompt is missing");
   }
 
-  // TODO: throw if credential is missing
+  if (!data.credentialId) {
+    await publish(anthropicChannel({ userId }).status, {
+      nodeId,
+      status: "error",
+    });
+    throw new NonRetriableError(
+      "Anthropic Node: select a credential to run this node",
+    );
+  }
+
+  const { credentialId } = data;
 
   const systemPrompt = data.systemPrompt
     ? Handlebars.compile(data.systemPrompt)(context)
@@ -57,25 +71,30 @@ export const anthropicExecutor: NodeExecutor<AnthropicData> = async ({
 
   const userPrompt = Handlebars.compile(data.userPrompt)(context);
 
-  // TODO: Fetch credential that user selected
-  const credentialValue = process.env.ANTHROPIC_API_KEY;
-
-  const anthropic = createAnthropic({ apiKey: credentialValue });
-
   try {
     const { text } = await step.ai.wrap(
       "anthropic-generate-text",
       async (input: { instructions: string; prompt: string }) => {
-        const result = await generateText({
-          model: anthropic(data.model || AVAILABLE_MODELS[0]),
-          ...input,
-          telemetry: {
-            isEnabled: true,
-            recordInputs: true,
-            recordOutputs: true,
-          },
+        const apiKey = await getCredentialValue({
+          credentialId,
+          userId,
+          type: CredentialType.ANTHROPIC,
         });
-        return { text: result.text };
+        const anthropic = createAnthropic({ apiKey });
+        try {
+          const result = await generateText({
+            model: anthropic(data.model || AVAILABLE_MODELS[0]),
+            ...input,
+            telemetry: {
+              isEnabled: true,
+              recordInputs: true,
+              recordOutputs: true,
+            },
+          });
+          return { text: result.text };
+        } catch (error) {
+          throw toNonRetriableIfFinal(error);
+        }
       },
       { instructions: systemPrompt, prompt: userPrompt },
     );

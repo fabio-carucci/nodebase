@@ -1,16 +1,44 @@
 import { NonRetriableError } from "inngest";
 import { getExecutor } from "@/features/executions/lib/executor-registry";
-import type { NodeType } from "@/generated/prisma/enums";
+import type { Prisma } from "@/generated/prisma/client";
+import { ExecutionStatus, type NodeType } from "@/generated/prisma/enums";
 import prisma from "@/lib/database";
 import { inngest } from "./client";
 import { topologicalSort } from "./utils";
 
 export const executeWorkflow = inngest.createFunction(
-  { id: "execute-workflow", triggers: { event: "workflows/execute.workflow" } },
+  {
+    id: "execute-workflow",
+    triggers: { event: "workflows/execute.workflow" },
+    onFailure: async ({ event, error }) => {
+      const inngestEventId = event.data.event.id;
+      if (!inngestEventId) return;
+
+      await prisma.execution.updateMany({
+        where: { inngestEventId },
+        data: {
+          status: ExecutionStatus.FAILED,
+          error: error.message,
+          errorStack: error.stack,
+          completedAt: new Date(),
+        },
+      });
+    },
+  },
   async ({ event, step }) => {
     const workflowId = event.data.workflowId;
+    const inngestEventId = event.id;
 
     if (!workflowId) throw new NonRetriableError("Workflow ID is missing");
+    if (!inngestEventId) throw new NonRetriableError("Event ID is missing");
+
+    await step.run("create-execution", () =>
+      prisma.execution.upsert({
+        where: { inngestEventId },
+        create: { workflowId, inngestEventId },
+        update: {},
+      }),
+    );
 
     const { sortedNodes, userId } = await step.run(
       "prepare-workflow",
@@ -49,6 +77,17 @@ export const executeWorkflow = inngest.createFunction(
         publish: inngest.realtime.publish,
       });
     }
+
+    await step.run("complete-execution", () =>
+      prisma.execution.update({
+        where: { inngestEventId },
+        data: {
+          status: ExecutionStatus.SUCCESS,
+          output: context as Prisma.InputJsonValue,
+          completedAt: new Date(),
+        },
+      }),
+    );
 
     return { workflowId, result: context };
   },

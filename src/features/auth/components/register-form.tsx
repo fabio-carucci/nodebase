@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
+import { signInWithSocial } from "../lib/social-sign-in";
 
 const registerSchema = z
   .object({
@@ -88,6 +89,7 @@ const RegisterForm = () => {
                     variant="outline"
                     className="w-full"
                     type="button"
+                    onClick={() => signInWithSocial("github")}
                     disabled={isPending}
                   >
                     <Image
@@ -102,6 +104,7 @@ const RegisterForm = () => {
                     variant="outline"
                     className="w-full"
                     type="button"
+                    onClick={() => signInWithSocial("google")}
                     disabled={isPending}
                   >
                     <Image

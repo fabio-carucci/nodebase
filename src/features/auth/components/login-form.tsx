@@ -3,7 +3,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -25,6 +26,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
+import { getSocialErrorMessage, signInWithSocial } from "../lib/social-sign-in";
 
 const loginSchema = z.object({
   email: z.email("Please enter a valid email"),
@@ -35,6 +37,11 @@ type LoginFormValues = z.infer<typeof loginSchema>;
 
 const LoginForm = () => {
   const router = useRouter();
+  const socialError = useSearchParams().get("error");
+
+  useEffect(() => {
+    if (socialError) toast.error(getSocialErrorMessage(socialError));
+  }, [socialError]);
 
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
@@ -80,6 +87,7 @@ const LoginForm = () => {
                     variant="outline"
                     className="w-full"
                     type="button"
+                    onClick={() => signInWithSocial("github")}
                     disabled={isPending}
                   >
                     <Image
@@ -94,6 +102,7 @@ const LoginForm = () => {
                     variant="outline"
                     className="w-full"
                     type="button"
+                    onClick={() => signInWithSocial("google")}
                     disabled={isPending}
                   >
                     <Image
