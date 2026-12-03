@@ -4,6 +4,7 @@ import Handlebars from "handlebars";
 import { NonRetriableError } from "inngest";
 import { getCredentialValue } from "@/features/credentials/server/get-credential-value";
 import type { NodeExecutor } from "@/features/executions/types";
+import { CredentialType } from "@/generated/prisma/enums";
 import { geminiChannel } from "@/inngest/channels/gemini";
 import { AVAILABLE_MODELS } from "./models";
 
@@ -73,7 +74,11 @@ export const geminiExecutor: NodeExecutor<GeminiData> = async ({
     const { text } = await step.ai.wrap(
       "gemini-generate-text",
       async (input: { instructions: string; prompt: string }) => {
-        const apiKey = await getCredentialValue({ credentialId, userId });
+        const apiKey = await getCredentialValue({
+          credentialId,
+          userId,
+          type: CredentialType.GEMINI,
+        });
         const google = createGoogleGenerativeAI({ apiKey });
         const result = await generateText({
           model: google(data.model || AVAILABLE_MODELS[0]),

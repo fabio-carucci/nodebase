@@ -4,6 +4,7 @@ import Handlebars from "handlebars";
 import { NonRetriableError } from "inngest";
 import { getCredentialValue } from "@/features/credentials/server/get-credential-value";
 import type { NodeExecutor } from "@/features/executions/types";
+import { CredentialType } from "@/generated/prisma/enums";
 import { anthropicChannel } from "@/inngest/channels/anthropic";
 import { AVAILABLE_MODELS } from "./models";
 
@@ -73,7 +74,11 @@ export const anthropicExecutor: NodeExecutor<AnthropicData> = async ({
     const { text } = await step.ai.wrap(
       "anthropic-generate-text",
       async (input: { instructions: string; prompt: string }) => {
-        const apiKey = await getCredentialValue({ credentialId, userId });
+        const apiKey = await getCredentialValue({
+          credentialId,
+          userId,
+          type: CredentialType.ANTHROPIC,
+        });
         const anthropic = createAnthropic({ apiKey });
         const result = await generateText({
           model: anthropic(data.model || AVAILABLE_MODELS[0]),

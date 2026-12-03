@@ -20,7 +20,7 @@ describe("getCredentialValue", () => {
     findUnique.mockResolvedValue({ value: encrypt("sk-1") });
 
     await expect(
-      getCredentialValue({ credentialId: "c1", userId: "u1" }),
+      getCredentialValue({ credentialId: "c1", userId: "u1", type: "OPENAI" }),
     ).resolves.toBe("sk-1");
   });
 
@@ -28,10 +28,29 @@ describe("getCredentialValue", () => {
     findUnique.mockResolvedValue(null);
 
     await expect(
-      getCredentialValue({ credentialId: "c1", userId: "u1" }),
+      getCredentialValue({ credentialId: "c1", userId: "u1", type: "OPENAI" }),
     ).rejects.toThrow("Credential not found");
     expect(findUnique).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: "c1", userId: "u1" } }),
+      expect.objectContaining({
+        where: expect.objectContaining({ id: "c1", userId: "u1" }),
+      }),
+    );
+  });
+
+  it("only matches a credential of the node's provider", async () => {
+    findUnique.mockResolvedValue(null);
+
+    await expect(
+      getCredentialValue({
+        credentialId: "c1",
+        userId: "u1",
+        type: "ANTHROPIC",
+      }),
+    ).rejects.toThrow("Credential not found");
+    expect(findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "c1", userId: "u1", type: "ANTHROPIC" },
+      }),
     );
   });
 });

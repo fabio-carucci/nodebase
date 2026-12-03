@@ -63,6 +63,7 @@ describe("AI executor credentials", () => {
     expect(getCredentialValue).toHaveBeenCalledWith({
       credentialId: "c1",
       userId: "u1",
+      type: "ANTHROPIC",
     });
     expect(createAnthropic).toHaveBeenCalledWith({ apiKey: "sk-user" });
   });
