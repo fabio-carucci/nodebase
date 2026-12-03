@@ -14,6 +14,7 @@ import {
   ErrorView,
   LoadingView,
 } from "@/components/entity-components";
+import { usePlan } from "@/features/plans/hooks/use-plan";
 import type { Workflow } from "@/generated/prisma/client";
 import { useEntitySearch } from "@/hooks/use-entity-search";
 import { useUpgradeModal } from "@/hooks/use-upgrade-modal";
@@ -57,6 +58,7 @@ export const WorkflowsHeader = ({ disabled }: { disabled?: boolean }) => {
   const router = useRouter();
   const createWorkflow = useCreateWorkflow();
   const { handleError, modal } = useUpgradeModal();
+  const { data: plan } = usePlan();
 
   const handleCreate = () => {
     createWorkflow.mutate(undefined, {
@@ -72,7 +74,11 @@ export const WorkflowsHeader = ({ disabled }: { disabled?: boolean }) => {
       {modal}
       <EntityHeader
         title="Workflows"
-        description="Create and manage your workflows"
+        description={
+          plan
+            ? `${plan.usage.workflows}/${plan.limits.workflows} workflows on the ${plan.plan === "PRO" ? "Pro" : "Free"} plan · examples don't count`
+            : "Create and manage your workflows"
+        }
         onNew={handleCreate}
         newButtonLabel="New workflow"
         disabled={disabled}

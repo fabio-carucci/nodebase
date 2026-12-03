@@ -14,6 +14,7 @@ import {
   ErrorView,
   LoadingView,
 } from "@/components/entity-components";
+import { usePlan } from "@/features/plans/hooks/use-plan";
 import type { Credential } from "@/generated/prisma/client";
 import type { CredentialType } from "@/generated/prisma/enums";
 import { useEntitySearch } from "@/hooks/use-entity-search";
@@ -53,10 +54,19 @@ export const CredentialsList = () => {
 };
 
 export const CredentialsHeader = ({ disabled }: { disabled?: boolean }) => {
+  const { data: plan } = usePlan();
+  const limit = plan?.limits.credentials;
+
   return (
     <EntityHeader
       title="Credentials"
-      description="Create and manage your credentials"
+      description={
+        plan
+          ? limit === null
+            ? `${plan.usage.credentials} credentials · unlimited on Pro`
+            : `${plan.usage.credentials}/${limit} credentials on the Free plan`
+          : "Create and manage your credentials"
+      }
       newButtonHref="/credentials/new"
       newButtonLabel="New credential"
       disabled={disabled}

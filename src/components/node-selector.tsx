@@ -6,7 +6,10 @@ import { GlobeIcon, MousePointerIcon } from "lucide-react";
 import Image from "next/image";
 import { useCallback } from "react";
 import { toast } from "sonner";
+import { usePlan } from "@/features/plans/hooks/use-plan";
 import { NodeType } from "@/generated/prisma/enums";
+import { useUpgradeModal } from "@/hooks/use-upgrade-modal";
+import { Badge } from "./ui/badge";
 import { Separator } from "./ui/separator";
 import {
   Sheet,
@@ -23,6 +26,11 @@ export type NodeTypeOption = {
   description: string;
   icon: React.ComponentType<{ className: string }> | string;
 };
+
+const WEBHOOK_TRIGGERS = new Set<NodeType>([
+  NodeType.GOOGLE_FORM_TRIGGER,
+  NodeType.STRIPE_TRIGGER,
+]);
 
 const triggerNodes: NodeTypeOption[] = [
   {
@@ -85,9 +93,17 @@ export function NodeSelector({
   children,
 }: NodeSelectorProps) {
   const { setNodes, getNodes, screenToFlowPosition } = useReactFlow();
+  const { data: plan } = usePlan();
+  const { openModal, modal } = useUpgradeModal();
+  const webhooksLocked = plan ? !plan.limits.webhooks : false;
 
   const handleNodeSelect = useCallback(
     (selection: NodeTypeOption) => {
+      if (webhooksLocked && WEBHOOK_TRIGGERS.has(selection.type)) {
+        openModal("Webhook triggers are a Pro feature.");
+        return;
+      }
+
       // Check if trying to add a manual trigger when one already exists
       if (selection.type === NodeType.MANUAL_TRIGGER) {
         const nodes = getNodes();
@@ -129,95 +145,109 @@ export function NodeSelector({
 
       onOpenChange(false);
     },
-    [getNodes, setNodes, screenToFlowPosition, onOpenChange],
+    [
+      getNodes,
+      setNodes,
+      screenToFlowPosition,
+      onOpenChange,
+      webhooksLocked,
+      openModal,
+    ],
   );
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetTrigger asChild>{children}</SheetTrigger>
-      <SheetContent side="right" className="w-full sm:max-w-md overflow-auto">
-        <SheetHeader>
-          <SheetTitle>What triggers this workflow?</SheetTitle>
-          <SheetDescription>
-            A trigger is a step that starts your workflow.
-          </SheetDescription>
-        </SheetHeader>
-        <div>
-          {triggerNodes.map((nodeType) => {
-            const Icon = nodeType.icon;
-            return (
-              <button
-                type="button"
-                key={nodeType.type}
-                className="w-full justify-start h-auto py-5 px-4 rounded-none cursor-pointer border-l-2 border-transparent hover:border-l-primary"
-                onClick={() => handleNodeSelect(nodeType)}
-              >
-                <div className="flex items-center gap-6 w-full overflow-hidden">
-                  {typeof Icon === "string" ? (
-                    <Image
-                      src={Icon}
-                      alt={nodeType.label}
-                      width={20}
-                      height={20}
-                      unoptimized
-                      className="size-5 object-contain rounded-sm"
-                    />
-                  ) : (
-                    <Icon className="size-5" />
-                  )}
-                  <div className="flex flex-col items-start text-left">
-                    <span className="font-medium text-sm">
-                      {nodeType.label}
-                    </span>
-                    <span className="text-muted-foreground text-xs">
-                      {nodeType.description}
-                    </span>
+    <>
+      {modal}
+      <Sheet open={open} onOpenChange={onOpenChange}>
+        <SheetTrigger asChild>{children}</SheetTrigger>
+        <SheetContent side="right" className="w-full sm:max-w-md overflow-auto">
+          <SheetHeader>
+            <SheetTitle>What triggers this workflow?</SheetTitle>
+            <SheetDescription>
+              A trigger is a step that starts your workflow.
+            </SheetDescription>
+          </SheetHeader>
+          <div>
+            {triggerNodes.map((nodeType) => {
+              const Icon = nodeType.icon;
+              return (
+                <button
+                  type="button"
+                  key={nodeType.type}
+                  className="w-full justify-start h-auto py-5 px-4 rounded-none cursor-pointer border-l-2 border-transparent hover:border-l-primary"
+                  onClick={() => handleNodeSelect(nodeType)}
+                >
+                  <div className="flex items-center gap-6 w-full overflow-hidden">
+                    {typeof Icon === "string" ? (
+                      <Image
+                        src={Icon}
+                        alt={nodeType.label}
+                        width={20}
+                        height={20}
+                        unoptimized
+                        className="size-5 object-contain rounded-sm"
+                      />
+                    ) : (
+                      <Icon className="size-5" />
+                    )}
+                    <div className="flex flex-col items-start text-left">
+                      <span className="font-medium text-sm flex items-center gap-2">
+                        {nodeType.label}
+                        {webhooksLocked &&
+                          WEBHOOK_TRIGGERS.has(nodeType.type) && (
+                            <Badge variant="secondary">Pro</Badge>
+                          )}
+                      </span>
+                      <span className="text-muted-foreground text-xs">
+                        {nodeType.description}
+                      </span>
+                    </div>
                   </div>
-                </div>
-              </button>
-            );
-          })}
-        </div>
+                </button>
+              );
+            })}
+          </div>
 
-        <Separator />
+          <Separator />
 
-        <div>
-          {executionNodes.map((nodeType) => {
-            const Icon = nodeType.icon;
-            return (
-              <button
-                type="button"
-                key={nodeType.type}
-                className="w-full justify-start h-auto py-5 px-4 rounded-none cursor-pointer border-l-2 border-transparent hover:border-l-primary"
-                onClick={() => handleNodeSelect(nodeType)}
-              >
-                <div className="flex items-center gap-6 w-full overflow-hidden">
-                  {typeof Icon === "string" ? (
-                    <Image
-                      src={Icon}
-                      alt={nodeType.label}
-                      width={20}
-                      height={20}
-                      unoptimized
-                      className="size-5 object-contain rounded-sm"
-                    />
-                  ) : (
-                    <Icon className="size-5" />
-                  )}
-                  <div className="flex flex-col items-start text-left">
-                    <span className="font-medium text-sm">
-                      {nodeType.label}
-                    </span>
-                    <span className="text-muted-foreground text-xs">
-                      {nodeType.description}
-                    </span>
+          <div>
+            {executionNodes.map((nodeType) => {
+              const Icon = nodeType.icon;
+              return (
+                <button
+                  type="button"
+                  key={nodeType.type}
+                  className="w-full justify-start h-auto py-5 px-4 rounded-none cursor-pointer border-l-2 border-transparent hover:border-l-primary"
+                  onClick={() => handleNodeSelect(nodeType)}
+                >
+                  <div className="flex items-center gap-6 w-full overflow-hidden">
+                    {typeof Icon === "string" ? (
+                      <Image
+                        src={Icon}
+                        alt={nodeType.label}
+                        width={20}
+                        height={20}
+                        unoptimized
+                        className="size-5 object-contain rounded-sm"
+                      />
+                    ) : (
+                      <Icon className="size-5" />
+                    )}
+                    <div className="flex flex-col items-start text-left">
+                      <span className="font-medium text-sm">
+                        {nodeType.label}
+                      </span>
+                      <span className="text-muted-foreground text-xs">
+                        {nodeType.description}
+                      </span>
+                    </div>
                   </div>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </SheetContent>
-    </Sheet>
+                </button>
+              );
+            })}
+          </div>
+        </SheetContent>
+      </Sheet>
+    </>
   );
 }

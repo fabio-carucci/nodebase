@@ -2,14 +2,11 @@ import type { Edge, Node } from "@xyflow/react";
 import { generateSlug } from "random-word-slugs";
 import z from "zod";
 import { PAGINATION } from "@/config/constants";
+import { startExecution } from "@/features/executions/server/start-execution";
+import { assertCanCreateWorkflow } from "@/features/plans/server/usage";
 import { NodeType } from "@/generated/prisma/enums";
-import { sendWorkflowExecution } from "@/inngest/utils";
 import prisma from "@/lib/database";
-import {
-  createTRPCRouter,
-  premiumProcedure,
-  protectedProcedure,
-} from "@/trpc/init";
+import { createTRPCRouter, protectedProcedure } from "@/trpc/init";
 
 export const workflowsRouter = createTRPCRouter({
   execute: protectedProcedure
@@ -22,13 +19,16 @@ export const workflowsRouter = createTRPCRouter({
         },
       });
 
-      await sendWorkflowExecution({
+      await startExecution(ctx.auth.user, {
+        via: "manual",
         workflowId: input.id,
       });
 
       return workflow;
     }),
-  create: premiumProcedure.mutation(({ ctx }) => {
+  create: protectedProcedure.mutation(async ({ ctx }) => {
+    await assertCanCreateWorkflow(ctx.auth.user);
+
     return prisma.workflow.create({
       data: {
         name: generateSlug(3),

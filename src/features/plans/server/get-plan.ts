@@ -5,14 +5,30 @@ import type { Plan } from "../limits";
 
 export type PlanUser = { id: string; isAnonymous?: boolean | null };
 
-export const getPlan = async (user: PlanUser): Promise<Plan> => {
+const TTL_MS = 60_000;
+
+// Every limit check asks for the plan: without a cache a burst of requests
+// hits Polar's rate limit, and a failed lookup would demote a Pro user to Free.
+const cache = new Map<string, { plan: Plan; at: number }>();
+
+export const clearPlanCache = () => cache.clear();
+
+export const getPlan = async (
+  user: PlanUser,
+  now = Date.now(),
+): Promise<Plan> => {
   // Guests have no Polar customer and cannot buy Pro.
   if (user.isAnonymous) return "FREE";
 
+  const cached = cache.get(user.id);
+  if (cached && now - cached.at < TTL_MS) return cached.plan;
+
   try {
     const customer = await getStateExternalCustomers(polarClient)(user.id);
-    return customer.active_subscriptions?.length ? "PRO" : "FREE";
+    const plan: Plan = customer.active_subscriptions?.length ? "PRO" : "FREE";
+    cache.set(user.id, { plan, at: now });
+    return plan;
   } catch {
-    return "FREE";
+    return cached?.plan ?? "FREE";
   }
 };

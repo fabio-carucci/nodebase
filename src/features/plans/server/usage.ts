@@ -1,8 +1,9 @@
 import "server-only";
 import { TRPCError } from "@trpc/server";
+import type { Prisma } from "@/generated/prisma/client";
 import { ExecutionTrigger } from "@/generated/prisma/enums";
 import prisma from "@/lib/database";
-import { GLOBAL_EXECUTIONS_PER_DAY, PLAN_LIMITS } from "../limits";
+import { GLOBAL_EXECUTIONS_PER_DAY, PLAN_LIMITS, type Plan } from "../limits";
 import { getPlan, type PlanUser } from "./get-plan";
 
 export const startOfUtcDay = (now = new Date()) =>
@@ -12,8 +13,10 @@ const forbid = (message: string): never => {
   throw new TRPCError({ code: "FORBIDDEN", message });
 };
 
-const todayRuns = (where: Record<string, unknown> = {}) =>
-  prisma.execution.count({
+type Db = Pick<Prisma.TransactionClient, "execution">;
+
+const todayRuns = (where: Record<string, unknown> = {}, db: Db = prisma) =>
+  db.execution.count({
     where: { ...where, startedAt: { gte: startOfUtcDay() } },
   });
 
@@ -55,22 +58,24 @@ export const assertCanCreateCredential = async (user: PlanUser) => {
 export const assertCanExecute = async (
   user: PlanUser,
   { via, workflowId }: { via: "manual" | "webhook"; workflowId: string },
+  db: Db = prisma,
+  plan?: Plan,
 ) => {
   if (process.env.EXECUTIONS_DISABLED === "true") {
     forbid("Runs are paused right now.");
   }
-  if ((await todayRuns()) >= GLOBAL_EXECUTIONS_PER_DAY) {
+  if ((await todayRuns({}, db)) >= GLOBAL_EXECUTIONS_PER_DAY) {
     forbid("Runs are paused right now.");
   }
 
-  const limits = PLAN_LIMITS[await getPlan(user)];
+  const limits = PLAN_LIMITS[plan ?? (await getPlan(user))];
 
   if (via === "webhook" && !limits.webhooks) {
     forbid("Webhook triggers are a Pro feature.");
   }
 
   if (
-    (await todayRuns({ workflow: { userId: user.id } })) >=
+    (await todayRuns({ workflow: { userId: user.id } }, db)) >=
     limits.executionsPerDay
   ) {
     forbid(
@@ -80,7 +85,7 @@ export const assertCanExecute = async (
 
   if (
     via === "webhook" &&
-    (await todayRuns({ workflowId, trigger: ExecutionTrigger.WEBHOOK })) >=
+    (await todayRuns({ workflowId, trigger: ExecutionTrigger.WEBHOOK }, db)) >=
       limits.webhookRunsPerWorkflowPerDay
   ) {
     forbid("This workflow reached its webhook limit for today.");

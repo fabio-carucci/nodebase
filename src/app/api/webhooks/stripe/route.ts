@@ -1,5 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { sendWorkflowExecution } from "@/inngest/utils";
+import { startWebhookRun } from "@/features/plans/server/start-webhook-run";
 
 export async function POST(request: NextRequest) {
   try {
@@ -27,15 +27,7 @@ export async function POST(request: NextRequest) {
       raw: body?.data.object,
     };
 
-    // Trigger an Inngest job
-    await sendWorkflowExecution({
-      workflowId,
-      initialData: {
-        stripe: stripeData,
-      },
-    });
-
-    return NextResponse.json({ success: true }, { status: 200 });
+    return await startWebhookRun(workflowId, { stripe: stripeData });
   } catch (error) {
     console.error("Stripe Webhook error:", error);
     return NextResponse.json(

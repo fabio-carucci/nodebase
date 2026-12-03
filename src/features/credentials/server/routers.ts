@@ -1,17 +1,14 @@
 import { TRPCError } from "@trpc/server";
 import z from "zod";
 import { PAGINATION } from "@/config/constants";
+import { assertCanCreateCredential } from "@/features/plans/server/usage";
 import { CredentialType } from "@/generated/prisma/enums";
 import prisma from "@/lib/database";
 import { encrypt } from "@/lib/encryption";
-import {
-  createTRPCRouter,
-  premiumProcedure,
-  protectedProcedure,
-} from "@/trpc/init";
+import { createTRPCRouter, protectedProcedure } from "@/trpc/init";
 
 export const credentialsRouter = createTRPCRouter({
-  create: premiumProcedure
+  create: protectedProcedure
     .input(
       z.object({
         name: z.string().min(1, "Name is required"),
@@ -19,8 +16,10 @@ export const credentialsRouter = createTRPCRouter({
         value: z.string().min(1, "Value is required"),
       }),
     )
-    .mutation(({ ctx, input }) => {
+    .mutation(async ({ ctx, input }) => {
       const { name, type, value } = input;
+
+      await assertCanCreateCredential(ctx.auth.user);
 
       return prisma.credential.create({
         data: {

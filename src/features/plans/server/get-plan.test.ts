@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { getPlan } from "./get-plan";
+import { clearPlanCache, getPlan } from "./get-plan";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/polar", () => ({ polarClient: {} }));
@@ -16,6 +16,7 @@ vi.mock("@polar-sh/sdk/2026-10/services/customers", () => ({
 describe("getPlan", () => {
   beforeEach(() => {
     calls = 0;
+    clearPlanCache();
   });
 
   it("treats guests as Free without asking Polar", async () => {
@@ -33,5 +34,20 @@ describe("getPlan", () => {
   it("is Pro with an active subscription", async () => {
     customerState = async () => ({ active_subscriptions: [{}] });
     await expect(getPlan({ id: "u1" })).resolves.toBe("PRO");
+  });
+
+  it("asks Polar once per user within a minute", async () => {
+    customerState = async () => ({ active_subscriptions: [{}] });
+    await getPlan({ id: "u1" });
+    await getPlan({ id: "u1" });
+    expect(calls).toBe(1);
+  });
+
+  it("keeps the last known plan when Polar fails", async () => {
+    customerState = async () => ({ active_subscriptions: [{}] });
+    const now = Date.now();
+    await getPlan({ id: "u1" }, now);
+    customerState = () => Promise.reject(new Error("rate limited"));
+    await expect(getPlan({ id: "u1" }, now + 120_000)).resolves.toBe("PRO");
   });
 });
