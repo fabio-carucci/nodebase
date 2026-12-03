@@ -16,6 +16,7 @@ import { usePlan } from "@/features/plans/hooks/use-plan";
 import { useHasActiveSubscription } from "@/features/subscriptions/hooks/use-subscription";
 import { useUpgradeModal } from "@/hooks/use-upgrade-modal";
 import { authClient } from "@/lib/auth-client";
+import { ThemeToggle } from "./theme-toggle";
 import {
   Sidebar,
   SidebarContent,
@@ -108,12 +109,13 @@ export const AppSidebar = () => {
       <SidebarFooter>
         {modal}
         {plan && (
-          <p className="px-4 text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">
+          <p className="px-4 text-xs text-sidebar-foreground/85 group-data-[collapsible=icon]:hidden">
             Runs today {plan.usage.executionsToday}/
             {plan.limits.executionsPerDay}
           </p>
         )}
         <SidebarMenu>
+          <ThemeToggle />
           {!hasActiveSubscription && !isLoading && (
             <SidebarMenuItem>
               <SidebarMenuButton

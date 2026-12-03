@@ -91,7 +91,7 @@ export const ExecutionView = ({ executionId }: { executionId: string }) => {
             {execution.workflow ? (
               <Link
                 href={`/workflows/${execution.workflow.id}`}
-                className="text-blue-500 underline"
+                className="text-primary underline"
                 prefetch
               >
                 {execution.workflow.name}
@@ -117,8 +117,8 @@ export const ExecutionView = ({ executionId }: { executionId: string }) => {
         </div>
 
         {execution.error && (
-          <div className="space-y-2 rounded-md bg-red-50 p-4 dark:bg-red-950/40">
-            <p className="text-sm font-medium text-red-900 dark:text-red-200">
+          <div className="space-y-2 rounded-md bg-destructive/10 p-4">
+            <p className="text-sm font-medium text-destructive">
               {execution.error}
             </p>
             {execution.errorStack && (
@@ -127,14 +127,14 @@ export const ExecutionView = ({ executionId }: { executionId: string }) => {
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="text-red-900 dark:text-red-200"
+                    className="text-destructive"
                   >
                     Stack trace
                     <ChevronDownIcon className="size-4" />
                   </Button>
                 </CollapsibleTrigger>
                 <CollapsibleContent>
-                  <pre className="mt-2 overflow-auto rounded bg-red-100 p-2 text-xs text-red-900 dark:bg-red-950 dark:text-red-200">
+                  <pre className="mt-2 overflow-auto rounded bg-destructive/10 p-2 text-xs text-destructive">
                     {execution.errorStack}
                   </pre>
                 </CollapsibleContent>
@@ -167,9 +167,7 @@ export const ExecutionView = ({ executionId }: { executionId: string }) => {
                     )}
                   </div>
                   {node.error && (
-                    <p className="text-sm text-red-700 dark:text-red-300">
-                      {node.error}
-                    </p>
+                    <p className="text-sm text-destructive">{node.error}</p>
                   )}
                   <div className="flex flex-wrap gap-2">
                     <JsonBlock label="Input" value={node.input} />

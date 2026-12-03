@@ -171,7 +171,7 @@ export const AnthropicDialog = ({
                         href="/credentials/new"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-blue-500 underline"
+                        className="text-primary underline"
                       >
                         Add one
                       </Link>
@@ -209,7 +209,7 @@ export const AnthropicDialog = ({
                       href="https://docs.anthropic.com/en/docs/models"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-blue-500 underline"
+                      className="text-primary underline"
                     >
                       Anthropic Models Documentation
                     </a>

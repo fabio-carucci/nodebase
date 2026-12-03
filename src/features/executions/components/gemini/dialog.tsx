@@ -171,7 +171,7 @@ export const GeminiDialog = ({
                         href="/credentials/new"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-blue-500 underline"
+                        className="text-primary underline"
                       >
                         Add one
                       </Link>
@@ -209,7 +209,7 @@ export const GeminiDialog = ({
                       href="https://developers.generativeai.google/models"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-blue-500 underline"
+                      className="text-primary underline"
                     >
                       Gemini Models Documentation
                     </a>
