@@ -1,12 +1,22 @@
 import { NonRetriableError } from "inngest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { Prisma } from "@/generated/prisma/client";
 import { createNodeReporter } from "./node-reporter";
 
 vi.mock("server-only", () => ({}));
 
 const upsert = vi.fn();
+// A rejected promise returned from vi.fn is reported by Vitest as an error.
+let upsertError: Error | undefined;
 vi.mock("@/lib/database", () => ({
-  default: { nodeExecution: { upsert: (args: unknown) => upsert(args) } },
+  default: {
+    nodeExecution: {
+      upsert: (args: unknown) => {
+        upsert(args);
+        return upsertError ? Promise.reject(upsertError) : Promise.resolve();
+      },
+    },
+  },
 }));
 
 const channel = (({ userId }: { userId: string }) => ({
@@ -27,7 +37,10 @@ const make = () => {
 };
 
 describe("createNodeReporter", () => {
-  beforeEach(() => upsert.mockReset());
+  beforeEach(() => {
+    upsert.mockReset();
+    upsertError = undefined;
+  });
 
   it("loading publishes on the user's channel and records the input", async () => {
     const { publish, report } = make();
@@ -91,5 +104,14 @@ describe("createNodeReporter", () => {
 
     expect(publish).toHaveBeenCalledTimes(1);
     expect(upsert).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops retrying when the run was deleted mid-run", async () => {
+    upsertError = new Prisma.PrismaClientKnownRequestError("fk", {
+      code: "P2003",
+      clientVersion: "test",
+    });
+    const { report } = make();
+    await expect(report.loading({})).rejects.toBeInstanceOf(NonRetriableError);
   });
 });

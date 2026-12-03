@@ -3,6 +3,7 @@ import { deleteInactiveGuests } from "@/features/auth/server/inactive-guests";
 import { getExecutor } from "@/features/executions/lib/executor-registry";
 import { capJson } from "@/features/executions/lib/json-cap";
 import { createNodeReporter } from "@/features/executions/lib/node-reporter";
+import { stopIfRunGone } from "@/features/executions/lib/stop-if-run-gone";
 import { failExecution } from "@/features/executions/server/fail-execution";
 import { failUnstartedExecutions } from "@/features/executions/server/fail-unstarted-executions";
 import { markRunCancelled } from "@/features/executions/server/mark-run-cancelled";
@@ -36,45 +37,49 @@ export const executeWorkflow = inngest.createFunction(
     if (!inngestEventId) throw new NonRetriableError("Event ID is missing");
 
     const execution = await step.run("create-execution", () =>
-      prisma.execution.upsert({
-        where: { inngestEventId },
-        create: {
-          workflowId,
-          userId: event.data.userId,
-          inngestEventId,
-          inngestRunId: runId,
-          trigger:
-            event.data.trigger === ExecutionTrigger.WEBHOOK
-              ? ExecutionTrigger.WEBHOOK
-              : ExecutionTrigger.MANUAL,
-        },
-        // A rerun from the Inngest dashboard reuses the event id: start the
-        // record over instead of keeping the previous run's outcome.
-        update: {
-          inngestRunId: runId,
-          status: ExecutionStatus.RUNNING,
-          error: null,
-          errorStack: null,
-          output: Prisma.DbNull,
-          startedAt: new Date(),
-          completedAt: null,
-          nodes: { deleteMany: {} },
-        },
-      }),
+      prisma.execution
+        .upsert({
+          where: { inngestEventId },
+          create: {
+            workflowId,
+            userId: event.data.userId,
+            inngestEventId,
+            inngestRunId: runId,
+            trigger:
+              event.data.trigger === ExecutionTrigger.WEBHOOK
+                ? ExecutionTrigger.WEBHOOK
+                : ExecutionTrigger.MANUAL,
+          },
+          // A rerun from the Inngest dashboard reuses the event id: start the
+          // record over instead of keeping the previous run's outcome.
+          update: {
+            inngestRunId: runId,
+            status: ExecutionStatus.RUNNING,
+            error: null,
+            errorStack: null,
+            output: Prisma.DbNull,
+            startedAt: new Date(),
+            completedAt: null,
+            nodes: { deleteMany: {} },
+          },
+        })
+        .catch(stopIfRunGone),
     );
 
     const { sortedNodes, userId } = await step.run(
       "prepare-workflow",
       async () => {
-        const workflow = await prisma.workflow.findUniqueOrThrow({
-          where: {
-            id: workflowId,
-          },
-          include: {
-            nodes: true,
-            connections: true,
-          },
-        });
+        const workflow = await prisma.workflow
+          .findUniqueOrThrow({
+            where: {
+              id: workflowId,
+            },
+            include: {
+              nodes: true,
+              connections: true,
+            },
+          })
+          .catch(stopIfRunGone);
 
         return {
           sortedNodes: topologicalSort(workflow.nodes, workflow.connections),
@@ -109,14 +114,16 @@ export const executeWorkflow = inngest.createFunction(
     }
 
     await step.run("complete-execution", () =>
-      prisma.execution.update({
-        where: { inngestEventId },
-        data: {
-          status: ExecutionStatus.SUCCESS,
-          output: capJson(context) ?? undefined,
-          completedAt: new Date(),
-        },
-      }),
+      prisma.execution
+        .update({
+          where: { inngestEventId },
+          data: {
+            status: ExecutionStatus.SUCCESS,
+            output: capJson(context) ?? undefined,
+            completedAt: new Date(),
+          },
+        })
+        .catch(stopIfRunGone),
     );
 
     return { workflowId, result: context };
