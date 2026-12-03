@@ -57,6 +57,7 @@ export const executeWorkflow = inngest.createFunction(
           output: Prisma.DbNull,
           startedAt: new Date(),
           completedAt: null,
+          nodes: { deleteMany: {} },
         },
       }),
     );
