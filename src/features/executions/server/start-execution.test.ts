@@ -19,11 +19,19 @@ vi.mock("@/features/plans/server/usage", () => ({
 }));
 
 let lockAcquired = true;
-const tx = {
-  $queryRaw: (..._args: unknown[]) => {
+const lockModes: string[] = [];
+vi.mock("@/features/plans/server/user-lock", () => ({
+  LOCKED_TRANSACTION: {},
+  lockUser: async (_tx: unknown, _userId: string, mode: string) => {
     calls.push("lock");
-    return Promise.resolve([{ locked: lockAcquired }]);
+    lockModes.push(mode);
+    if (!lockAcquired) {
+      const { TRPCError } = await import("@trpc/server");
+      throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "busy" });
+    }
   },
+}));
+const tx = {
   execution: {
     create: (args: unknown) => {
       calls.push("create");
@@ -36,7 +44,7 @@ const created: unknown[] = [];
 const updated: unknown[] = [];
 vi.mock("@/lib/database", () => ({
   default: {
-    $transaction: (fn: (t: typeof tx) => unknown) => fn(tx),
+    $transaction: (fn: (t: typeof tx) => unknown, _options?: unknown) => fn(tx),
     execution: {
       update: (args: unknown) => {
         updated.push(args);
@@ -68,6 +76,7 @@ describe("startExecution", () => {
     assertCanExecute.mockReset();
     sendImpl = async () => ({ ids: ["e"] });
     lockAcquired = true;
+    lockModes.length = 0;
   });
 
   it("locks, checks and records the run before sending it", async () => {
@@ -78,6 +87,7 @@ describe("startExecution", () => {
     );
 
     expect(calls).toEqual(["plan", "lock", "assert", "create"]);
+    expect(lockModes).toEqual(["wait"]);
     expect(created[0]).toMatchObject({
       data: {
         workflowId: "w1",
@@ -121,12 +131,13 @@ describe("startExecution", () => {
     });
   });
 
-  it("refuses at once when another run of the same user is starting", async () => {
+  it("refuses at once when another manual run of the same user is starting", async () => {
     lockAcquired = false;
 
     await expect(
       startExecution(user, { via: "manual", workflowId: "w1" }),
     ).rejects.toMatchObject({ code: "TOO_MANY_REQUESTS" });
+    expect(lockModes).toEqual(["try"]);
     expect(calls).not.toContain("assert");
     expect(created).toHaveLength(0);
     expect(sent).toHaveLength(0);

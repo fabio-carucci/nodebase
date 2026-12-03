@@ -26,7 +26,8 @@ const redactString = (value: string) =>
       `$1${MASK}`,
     )
     .replace(/\bBearer\s+[\w.~+/-]+=*/gi, `Bearer ${MASK}`)
-    .replace(/\b(?:sk|pk|rk)-[\w-]{12,}/g, MASK);
+    .replace(/\b(?:sk|pk|rk)-[\w-]{12,}/g, MASK)
+    .replace(/\b(?:(?:sk|pk|rk)_(?:live|test)|whsec)_[A-Za-z0-9]{8,}/g, MASK);
 
 /** Masks credential-shaped values before run data is stored or published. */
 export const redactSecrets = (value: unknown): unknown => {
