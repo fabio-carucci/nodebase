@@ -1,4 +1,5 @@
 import { NonRetriableError } from "inngest";
+import { deleteInactiveGuests } from "@/features/auth/server/inactive-guests";
 import { getExecutor } from "@/features/executions/lib/executor-registry";
 import { markRunCancelled } from "@/features/executions/server/mark-run-cancelled";
 import { Prisma } from "@/generated/prisma/client";
@@ -126,4 +127,12 @@ export const markCancelledExecution = inngest.createFunction(
   async ({ event }) => {
     await markRunCancelled(event.data.run_id);
   },
+);
+
+export const cleanupInactiveGuests = inngest.createFunction(
+  { id: "cleanup-inactive-guests", triggers: { cron: "0 3 * * *" } },
+  async ({ step }) =>
+    step.run("delete-inactive-guests", async () => ({
+      deleted: await deleteInactiveGuests(),
+    })),
 );
