@@ -37,4 +37,12 @@ describe("redactSecrets", () => {
       apiKey: "[redacted]",
     });
   });
+
+  it("masks Stripe-style keys", () => {
+    expect(
+      redactSecrets(
+        "keys sk_live_51Habc123DEF456ghi rk_test_9xyzABCDEF12 whsec_abcDEF1234567890",
+      ),
+    ).toBe("keys [redacted] [redacted] [redacted]");
+  });
 });
