@@ -1,6 +1,7 @@
 import { checkout, polar, portal } from "@polar-sh/better-auth";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
+import { createSampleWorkflows } from "@/features/workflows/server/sample-workflows";
 import prisma from "@/lib/database";
 import { polarClient } from "./polar";
 
@@ -26,6 +27,20 @@ const socialProviders = {
 };
 
 export const auth = betterAuth({
+  databaseHooks: {
+    user: {
+      create: {
+        after: async (user) => {
+          try {
+            await createSampleWorkflows(user.id);
+          } catch (error) {
+            // Samples are a convenience: a failure must not block sign-up.
+            console.error("Could not create sample workflows", error);
+          }
+        },
+      },
+    },
+  },
   database: prismaAdapter(prisma, {
     provider: "postgresql",
   }),
