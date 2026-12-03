@@ -141,7 +141,15 @@ export const AppSidebar = () => {
           <SidebarMenuItem>
             <SidebarMenuButton
               tooltip="Sign out"
-              onClick={() =>
+              onClick={() => {
+                if (
+                  plan?.isGuest &&
+                  !window.confirm(
+                    "Signing out of a guest session discards your workflows and credentials. Sign out anyway?",
+                  )
+                ) {
+                  return;
+                }
                 authClient.signOut({
                   fetchOptions: {
                     onSuccess: () => {
@@ -149,8 +157,8 @@ export const AppSidebar = () => {
                       router.push("/login");
                     },
                   },
-                })
-              }
+                });
+              }}
               className="gap-x-4 h-10 px-4"
             >
               <LogOutIcon className="size-4" />

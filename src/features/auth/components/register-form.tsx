@@ -42,6 +42,7 @@ type RegisterFormValues = z.infer<typeof registerSchema>;
 
 const RegisterForm = () => {
   const router = useRouter();
+  const isGuest = !!authClient.useSession().data?.user.isAnonymous;
 
   const form = useForm<RegisterFormValues>({
     resolver: zodResolver(registerSchema),
@@ -115,17 +116,19 @@ const RegisterForm = () => {
                     />
                     Continue with Google
                   </Button>
-                  <Button
-                    variant="ghost"
-                    className="w-full"
-                    type="button"
-                    disabled={isPending}
-                    onClick={async () => {
-                      if (await signInAsGuest()) router.push("/workflows");
-                    }}
-                  >
-                    Try as guest
-                  </Button>
+                  {!isGuest && (
+                    <Button
+                      variant="ghost"
+                      className="w-full"
+                      type="button"
+                      disabled={isPending}
+                      onClick={async () => {
+                        if (await signInAsGuest()) router.push("/workflows");
+                      }}
+                    >
+                      Try as guest
+                    </Button>
+                  )}
                 </div>
                 <div className="grid gap-6">
                   <FormField
