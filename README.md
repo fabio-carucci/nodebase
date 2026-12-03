@@ -56,3 +56,11 @@ A node lives in its own folder under `src/features/executions/components/` (acti
 - an entry in `src/features/executions/lib/executor-registry.ts`, `src/config/node-components.ts` and `src/components/node-selector.tsx`.
 
 The executor reports its status through `report` and calls the outside world through `safeFetch`; [AGENTS.md](AGENTS.md) has the rules that keep runs and user data safe.
+
+## Contributing and security
+
+Bug reports and small fixes are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
+
+## License
+
+All rights reserved. The code is public so it can be read and studied; it is not licensed for reuse or redistribution. Parts of the base come from Code With Antonio's workflow automation course.
