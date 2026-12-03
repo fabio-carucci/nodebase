@@ -2,6 +2,7 @@ import z from "zod";
 import { PAGINATION } from "@/config/constants";
 import { CredentialType } from "@/generated/prisma/enums";
 import prisma from "@/lib/database";
+import { encrypt } from "@/lib/encryption";
 import {
   createTRPCRouter,
   premiumProcedure,
@@ -25,8 +26,9 @@ export const credentialsRouter = createTRPCRouter({
           name,
           userId: ctx.auth.user.id,
           type,
-          value, // TODO: Consider encrypting in production
+          value: encrypt(value),
         },
+        omit: { value: true },
       });
     }),
   remove: protectedProcedure
@@ -37,6 +39,7 @@ export const credentialsRouter = createTRPCRouter({
           id: input.id,
           userId: ctx.auth.user.id,
         },
+        omit: { value: true },
       });
     }),
   update: protectedProcedure
@@ -45,7 +48,7 @@ export const credentialsRouter = createTRPCRouter({
         id: z.string(),
         name: z.string().min(1, "Name is required"),
         type: z.enum(CredentialType),
-        value: z.string().min(1, "Value is required"),
+        value: z.string().optional(),
       }),
     )
     .mutation(async ({ input, ctx }) => {
@@ -59,8 +62,9 @@ export const credentialsRouter = createTRPCRouter({
         data: {
           name,
           type,
-          value, // TODO: Consider encrypting in production
+          ...(value ? { value: encrypt(value) } : {}),
         },
+        omit: { value: true },
       });
     }),
   getOne: protectedProcedure
@@ -71,6 +75,7 @@ export const credentialsRouter = createTRPCRouter({
           id: input.id,
           userId: ctx.auth.user.id,
         },
+        omit: { value: true },
       });
     }),
   getMany: protectedProcedure
@@ -90,6 +95,7 @@ export const credentialsRouter = createTRPCRouter({
 
       const [items, totalCount] = await Promise.all([
         prisma.credential.findMany({
+          omit: { value: true },
           skip: (page - 1) * pageSize,
           take: pageSize,
           where: {
@@ -138,6 +144,7 @@ export const credentialsRouter = createTRPCRouter({
           userId: ctx.auth.user.id,
           type,
         },
+        omit: { value: true },
         orderBy: {
           updatedAt: "desc",
         },
