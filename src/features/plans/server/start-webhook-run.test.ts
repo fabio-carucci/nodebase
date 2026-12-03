@@ -18,6 +18,7 @@ vi.mock("@/lib/database", () => ({
 const calls: unknown[][] = [];
 let startError: Error | undefined;
 vi.mock("@/features/executions/server/start-execution", () => ({
+  DuplicateRunError: class DuplicateRunError extends Error {},
   startExecution: async (...args: unknown[]) => {
     calls.push(args);
     if (startError) throw startError;
@@ -49,14 +50,24 @@ describe("startWebhookRun", () => {
 
   it("starts the run with the verified payload", async () => {
     const response = await startWebhookRun("w1", async (wf) => ({
-      seen: wf.id,
+      data: { seen: wf.id },
+      eventKey: "evt_1",
     }));
     expect(response.status).toBe(200);
     expect(calls[0]).toEqual([
       workflow.user,
-      { via: "webhook", workflowId: "w1" },
+      { via: "webhook", workflowId: "w1", eventKey: "evt_1" },
       { seen: "w1" },
     ]);
+  });
+
+  it("answers 200 to a redelivered event without starting it again", async () => {
+    const { DuplicateRunError } = await import(
+      "@/features/executions/server/start-execution"
+    );
+    startError = new DuplicateRunError("duplicate");
+    const response = await startWebhookRun("w1", async () => ({ data: {} }));
+    expect(response.status).toBe(200);
   });
 
   it.each([
@@ -64,7 +75,7 @@ describe("startWebhookRun", () => {
     ["TOO_MANY_REQUESTS", 429],
   ] as const)("maps %s to %i", async (code, status) => {
     startError = new TRPCError({ code, message: "no" });
-    const response = await startWebhookRun("w1", async () => ({}));
+    const response = await startWebhookRun("w1", async () => ({ data: {} }));
     expect(response.status).toBe(status);
   });
 });

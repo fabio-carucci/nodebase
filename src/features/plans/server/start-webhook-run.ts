@@ -1,7 +1,10 @@
 import "server-only";
 import { TRPCError } from "@trpc/server";
 import { NextResponse } from "next/server";
-import { startExecution } from "@/features/executions/server/start-execution";
+import {
+  DuplicateRunError,
+  startExecution,
+} from "@/features/executions/server/start-execution";
 import type { NodeType } from "@/generated/prisma/enums";
 import prisma from "@/lib/database";
 
@@ -23,14 +26,15 @@ const safeId = (id: string) => JSON.stringify(id).slice(0, 64);
  * a busy (429) run.
  *
  * `readPayload` verifies the request against the workflow and returns the
- * run's initial data, or null to refuse it. It runs before any plan check, so
+ * run's initial data (with an `eventKey` when the sender may redeliver the
+ * same event), or null to refuse it. It runs before any plan check, so
  * only a caller holding the secret learns more than 401.
  */
 export const startWebhookRun = async (
   workflowId: string,
   readPayload: (
     workflow: WebhookWorkflow,
-  ) => Promise<Record<string, unknown> | null>,
+  ) => Promise<{ data: Record<string, unknown>; eventKey?: string } | null>,
 ) => {
   const workflow = await prisma.workflow.findUnique({
     where: { id: workflowId },
@@ -49,8 +53,8 @@ export const startWebhookRun = async (
     return NextResponse.json({ success: false }, { status: 404 });
   }
 
-  const initialData = await readPayload(workflow);
-  if (!initialData) {
+  const payload = await readPayload(workflow);
+  if (!payload) {
     console.warn("webhook.unauthorized", { workflowId: safeId(workflowId) });
     return NextResponse.json({ success: false }, { status: 401 });
   }
@@ -58,11 +62,15 @@ export const startWebhookRun = async (
   try {
     await startExecution(
       workflow.user,
-      { via: "webhook", workflowId },
-      initialData,
+      { via: "webhook", workflowId, eventKey: payload.eventKey },
+      payload.data,
     );
     return NextResponse.json({ success: true }, { status: 200 });
   } catch (error) {
+    // Already handled: a 2xx stops the sender from delivering it again.
+    if (error instanceof DuplicateRunError) {
+      return NextResponse.json({ success: true }, { status: 200 });
+    }
     if (
       error instanceof TRPCError &&
       (error.code === "FORBIDDEN" || error.code === "TOO_MANY_REQUESTS")

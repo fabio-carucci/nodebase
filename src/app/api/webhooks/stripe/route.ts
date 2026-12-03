@@ -47,13 +47,16 @@ export async function POST(request: NextRequest) {
       const body = JSON.parse(payload);
 
       return {
-        stripe: {
-          eventId: body.id,
-          eventType: body.type,
-          timestamp: body.created,
-          livemode: body.livemode,
-          raw: body?.data.object,
+        data: {
+          stripe: {
+            eventId: body.id,
+            eventType: body.type,
+            timestamp: body.created,
+            livemode: body.livemode,
+            raw: body?.data.object,
+          },
         },
+        eventKey: typeof body.id === "string" ? body.id : undefined,
       };
     });
   } catch (error) {

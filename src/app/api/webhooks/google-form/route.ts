@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { startWebhookRun } from "@/features/plans/server/start-webhook-run";
 import { WEBHOOK_SECRET_HEADER } from "@/features/triggers/constants";
 import { secretsMatch } from "@/features/triggers/server/webhook-secret";
+import { NodeType } from "@/generated/prisma/enums";
 import { decrypt } from "@/lib/encryption";
 
 export async function POST(request: NextRequest) {
@@ -21,6 +22,9 @@ export async function POST(request: NextRequest) {
 
     return await startWebhookRun(workflowId, async (workflow) => {
       if (
+        !workflow.nodes.some(
+          (node) => node.type === NodeType.GOOGLE_FORM_TRIGGER,
+        ) ||
         !workflow.webhookSecret ||
         !secretsMatch(
           request.headers.get(WEBHOOK_SECRET_HEADER),
@@ -33,14 +37,16 @@ export async function POST(request: NextRequest) {
       const body = await request.json();
 
       return {
-        googleForm: {
-          formId: body.formId,
-          formTitle: body.formTitle,
-          responseId: body.responseId,
-          timestamp: body.timestamp,
-          respondentEmail: body.respondentEmail,
-          responses: body.responses,
-          raw: body,
+        data: {
+          googleForm: {
+            formId: body.formId,
+            formTitle: body.formTitle,
+            responseId: body.responseId,
+            timestamp: body.timestamp,
+            respondentEmail: body.respondentEmail,
+            responses: body.responses,
+            raw: body,
+          },
         },
       };
     });
