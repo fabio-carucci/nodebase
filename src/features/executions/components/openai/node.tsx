@@ -22,7 +22,7 @@ export const OpenaiNode = memo((props: NodeProps<OpenaiNodeType>) => {
   const [dialogOpen, setDialogOpen] = useState(false);
   const { setNodes } = useReactFlow();
 
-  const nodeStatus = useNodeStatus({
+  const { status: nodeStatus, error: nodeError } = useNodeStatus({
     nodeId: props.id,
     refreshToken: fetchOpenaiRealtimeToken,
   });
@@ -53,6 +53,7 @@ export const OpenaiNode = memo((props: NodeProps<OpenaiNodeType>) => {
         name="OpenAI"
         description={description}
         status={nodeStatus}
+        errorMessage={nodeError}
         onSettings={handleOpenSettings}
         onDoubleClick={handleOpenSettings}
       />

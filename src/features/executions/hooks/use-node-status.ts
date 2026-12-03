@@ -7,15 +7,20 @@ import {
   type TokenRefresh,
 } from "../lib/guard-token-refresh";
 
+const withHint = (message: string) =>
+  /select a credential/i.test(message)
+    ? `${message}. Open the node settings to pick one.`
+    : message;
+
 interface UseNodeStatusOptions {
   nodeId: string;
   refreshToken: TokenRefresh;
 }
 
-export function useNodeStatus({
-  nodeId,
-  refreshToken,
-}: UseNodeStatusOptions): NodeStatus {
+export function useNodeStatus({ nodeId, refreshToken }: UseNodeStatusOptions): {
+  status: NodeStatus;
+  error?: string;
+} {
   // Without a session every reconnect would ask for a token again, forever.
   const [signedOut, setSignedOut] = useState(false);
   const token = useMemo(
@@ -36,9 +41,12 @@ export function useNodeStatus({
   for (let i = messages.all.length - 1; i >= 0; i--) {
     const parsed = nodeStatusSchema.safeParse(messages.all[i].data);
     if (parsed.success && parsed.data.nodeId === nodeId) {
-      return parsed.data.status;
+      return {
+        status: parsed.data.status,
+        error: parsed.data.error && withHint(parsed.data.error),
+      };
     }
   }
 
-  return "initial";
+  return { status: "initial" };
 }

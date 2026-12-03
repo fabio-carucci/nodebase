@@ -3,6 +3,7 @@ import {
   useQueryClient,
   useSuspenseQuery,
 } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useRefreshPlan } from "@/features/plans/hooks/use-plan";
 import { useTRPC } from "@/trpc/client";
@@ -106,6 +107,7 @@ export const useUpdateWorkflow = () => {
 };
 
 export const useExecuteWorkflow = () => {
+  const router = useRouter();
   const refreshPlan = useRefreshPlan();
   const trpc = useTRPC();
 
@@ -113,7 +115,12 @@ export const useExecuteWorkflow = () => {
     trpc.workflows.execute.mutationOptions({
       onSuccess: (data) => {
         refreshPlan();
-        toast.success(`Workflow "${data.name}" executed successfully`);
+        toast.success(`Workflow "${data.name}" started`, {
+          action: {
+            label: "View runs",
+            onClick: () => router.push("/executions"),
+          },
+        });
       },
       onError: (error) => {
         if (error.data?.code === "FORBIDDEN") return;

@@ -21,7 +21,7 @@ export const HttpRequestNode = memo((props: NodeProps<HttpRequestNodeType>) => {
   const [dialogOpen, setDialogOpen] = useState(false);
   const { setNodes } = useReactFlow();
 
-  const nodeStatus = useNodeStatus({
+  const { status: nodeStatus, error: nodeError } = useNodeStatus({
     nodeId: props.id,
     refreshToken: fetchHttpRequestRealtimeToken,
   });
@@ -52,6 +52,7 @@ export const HttpRequestNode = memo((props: NodeProps<HttpRequestNodeType>) => {
         name="HTTP Request"
         description={description}
         status={nodeStatus}
+        errorMessage={nodeError}
         onSettings={handleOpenSettings}
         onDoubleClick={handleOpenSettings}
       />

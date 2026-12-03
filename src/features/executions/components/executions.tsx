@@ -33,7 +33,7 @@ export const ExecutionStatusIcon = ({
 };
 
 export const formatExecutionDuration = (startedAt: Date, completedAt: Date) =>
-  `${((completedAt.getTime() - startedAt.getTime()) / 1000).toFixed(1)}s`;
+  `${(Math.max(0, completedAt.getTime() - startedAt.getTime()) / 1000).toFixed(1)}s`;
 
 export const ExecutionsList = () => {
   const executions = useSuspenseExecutions();

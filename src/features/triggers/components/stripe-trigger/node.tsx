@@ -10,7 +10,7 @@ import { StripeDialog } from "./dialog";
 export const StripeTriggerNode = memo((props: NodeProps) => {
   const [dialogOpen, setDialogOpen] = useState(false);
 
-  const nodeStatus = useNodeStatus({
+  const { status: nodeStatus, error: nodeError } = useNodeStatus({
     nodeId: props.id,
     refreshToken: fetchStripeTriggerRealtimeToken,
   });
@@ -25,6 +25,7 @@ export const StripeTriggerNode = memo((props: NodeProps) => {
         name="Stripe"
         description="When Stripe event is captured"
         status={nodeStatus}
+        errorMessage={nodeError}
         onSettings={handleOpenSettings}
         onDoubleClick={handleOpenSettings}
       />

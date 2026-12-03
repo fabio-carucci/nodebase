@@ -17,6 +17,7 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import type { NodeType } from "@/generated/prisma/enums";
 import { useSuspenseExecution } from "../hooks/use-executions";
 import { ExecutionStatusIcon, formatExecutionDuration } from "./executions";
 
@@ -25,6 +26,37 @@ const statusLabels = {
   SUCCESS: "Succeeded",
   FAILED: "Failed",
 } as const;
+
+const nodeLabels: Record<NodeType, string> = {
+  INITIAL: "Start",
+  MANUAL_TRIGGER: "Manual trigger",
+  GOOGLE_FORM_TRIGGER: "Google Form trigger",
+  STRIPE_TRIGGER: "Stripe trigger",
+  HTTP_REQUEST: "HTTP Request",
+  OPENAI: "OpenAI",
+  ANTHROPIC: "Anthropic",
+  GEMINI: "Gemini",
+};
+
+const JsonBlock = ({ label, value }: { label: string; value: unknown }) => {
+  if (value === null || value === undefined) return null;
+
+  return (
+    <Collapsible className="w-full">
+      <CollapsibleTrigger asChild>
+        <Button variant="outline" size="sm">
+          {label}
+          <ChevronDownIcon className="size-4" />
+        </Button>
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <ScrollArea className="mt-2 max-h-72 rounded-md bg-muted">
+          <pre className="p-4 text-xs">{JSON.stringify(value, null, 2)}</pre>
+        </ScrollArea>
+      </CollapsibleContent>
+    </Collapsible>
+  );
+};
 
 const Detail = ({
   label,
@@ -107,15 +139,45 @@ export const ExecutionView = ({ executionId }: { executionId: string }) => {
           </div>
         )}
 
-        {execution.output !== null && (
-          <Detail label="Output">
-            <ScrollArea className="max-h-96 rounded-md bg-muted">
-              <pre className="p-4 text-xs">
-                {JSON.stringify(execution.output, null, 2)}
-              </pre>
-            </ScrollArea>
-          </Detail>
+        {execution.nodes.length > 0 && (
+          <div className="space-y-2">
+            <p className="text-xs text-muted-foreground">Nodes</p>
+            <ol className="space-y-2">
+              {execution.nodes.map((node) => (
+                <li key={node.id} className="rounded-md border p-3 space-y-2">
+                  <div className="flex items-center gap-2 text-sm">
+                    <ExecutionStatusIcon
+                      status={node.status}
+                      className="size-4"
+                    />
+                    <span className="font-medium">
+                      {nodeLabels[node.nodeType]}
+                    </span>
+                    {node.completedAt && (
+                      <span className="text-xs text-muted-foreground">
+                        {formatExecutionDuration(
+                          node.startedAt,
+                          node.completedAt,
+                        )}
+                      </span>
+                    )}
+                  </div>
+                  {node.error && (
+                    <p className="text-sm text-red-700 dark:text-red-300">
+                      {node.error}
+                    </p>
+                  )}
+                  <div className="flex flex-wrap gap-2">
+                    <JsonBlock label="Input" value={node.input} />
+                    <JsonBlock label="Output" value={node.output} />
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
         )}
+
+        <JsonBlock label="Final context" value={execution.output} />
       </CardContent>
     </Card>
   );

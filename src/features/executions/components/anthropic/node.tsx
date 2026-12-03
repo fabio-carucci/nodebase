@@ -22,7 +22,7 @@ export const AnthropicNode = memo((props: NodeProps<AnthropicNodeType>) => {
   const [dialogOpen, setDialogOpen] = useState(false);
   const { setNodes } = useReactFlow();
 
-  const nodeStatus = useNodeStatus({
+  const { status: nodeStatus, error: nodeError } = useNodeStatus({
     nodeId: props.id,
     refreshToken: fetchAnthropicRealtimeToken,
   });
@@ -53,6 +53,7 @@ export const AnthropicNode = memo((props: NodeProps<AnthropicNodeType>) => {
         name="Anthropic"
         description={description}
         status={nodeStatus}
+        errorMessage={nodeError}
         onSettings={handleOpenSettings}
         onDoubleClick={handleOpenSettings}
       />

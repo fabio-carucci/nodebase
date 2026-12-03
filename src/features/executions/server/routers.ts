@@ -14,7 +14,10 @@ export const executionsRouter = createTRPCRouter({
           id: input.id,
           workflow: { userId: ctx.auth.user.id },
         },
-        include: { workflow: workflowSummary },
+        include: {
+          workflow: workflowSummary,
+          nodes: { orderBy: { startedAt: "asc" } },
+        },
       });
     }),
   getMany: protectedProcedure

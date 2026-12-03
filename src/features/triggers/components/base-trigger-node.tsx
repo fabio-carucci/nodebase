@@ -18,6 +18,8 @@ interface BaseTriggerNodeProps extends NodeProps {
   description?: string;
   children?: ReactNode;
   status?: NodeStatus;
+  /** Shown in a tooltip while the node is in the error state. */
+  errorMessage?: string;
   onSettings?: () => void;
   onDoubleClick?: () => void;
 }
@@ -30,6 +32,7 @@ export const BaseTriggerNode = memo(
     description,
     children,
     status = "initial",
+    errorMessage,
     onSettings,
     onDoubleClick,
   }: BaseTriggerNodeProps) => {
@@ -56,6 +59,7 @@ export const BaseTriggerNode = memo(
         >
           <BaseNode
             status={status}
+            errorMessage={errorMessage}
             onDoubleClick={onDoubleClick}
             className="rounded-l-2xl relative group"
           >

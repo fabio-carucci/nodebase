@@ -33,28 +33,29 @@ export const createNodeReporter = ({
   channel: NodeStatusChannel;
   publish: typeof inngest.realtime.publish;
 }): NodeReporter => {
-  const record = (
-    data: Omit<
-      Prisma.NodeExecutionUncheckedCreateInput,
-      "executionId" | "nodeId" | "nodeType"
-    >,
-  ) =>
+  type RowData = Omit<
+    Prisma.NodeExecutionUncheckedCreateInput,
+    "executionId" | "nodeId" | "nodeType"
+  >;
+  const record = (data: RowData, onCreate: RowData = {}) =>
     prisma.nodeExecution.upsert({
       where: { executionId_nodeId: { executionId, nodeId } },
-      create: { executionId, nodeId, nodeType, ...data },
+      create: { executionId, nodeId, nodeType, ...onCreate, ...data },
       update: data,
     });
   const status = channel({ userId }).status;
 
   const error = async (cause: unknown) => {
     const message = cause instanceof Error ? cause.message : String(cause);
+    const now = new Date();
     await Promise.all([
       publish(status, { nodeId, status: "error", error: message }),
-      record({
-        status: ExecutionStatus.FAILED,
-        error: message,
-        completedAt: new Date(),
-      }),
+      // A node that fails before starting gets its row here: both times come
+      // from the same clock, or the duration can come out negative.
+      record(
+        { status: ExecutionStatus.FAILED, error: message, completedAt: now },
+        { startedAt: now },
+      ),
     ]);
   };
 
