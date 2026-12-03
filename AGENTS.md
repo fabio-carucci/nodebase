@@ -4,22 +4,22 @@ Working rules for anyone changing this repository, human or AI agent. Keep this 
 
 ## Project
 
-Nodebase is a workflow automation app in the style of n8n: a trigger (manual, Google Form, Stripe) starts a chain of nodes (HTTP request, OpenAI, Anthropic, Gemini) drawn on a canvas, and each node lights up live while the workflow runs. It started from Code With Antonio's course and is being finished and extended as a Lab project for fabio-carucci.com. Users bring their own AI keys, stored encrypted as credentials, and every run is recorded in Executions.
+Nodebase is a workflow automation app in the style of n8n: a trigger (manual, Google Form, Stripe) starts a chain of nodes (HTTP request, OpenAI, Anthropic, Gemini) drawn on a canvas, and each node lights up live while the workflow runs. It started from Code With Antonio's course and is being finished and extended as a Lab project for fabio-carucci.com. Visitors can try it as a guest; accounts are Free or Pro (Polar sandbox) with daily limits. Users bring their own AI keys, stored encrypted as credentials, and every run is recorded in Executions, node by node.
 
 ## Commands
 
-| Command                  | Does                                                                    |
-| ------------------------ | ----------------------------------------------------------------------- |
-| `npm install`            | Installs dependencies                                                   |
-| `npx prisma generate`    | Generates the Prisma client into `src/generated/prisma` (not committed) |
-| `npx prisma migrate dev` | Applies migrations to the development database                          |
-| `npm run dev:all`        | Runs Next.js, the Inngest Dev Server and ngrok together (mprocs)        |
-| `npm run dev`            | Runs Next.js only, on port 3000                                         |
-| `npm run inngest:dev`    | Runs the Inngest Dev Server on port 8288                                |
-| `npm run lint`           | Biome lint and format check                                             |
-| `npm run format`         | Biome formatting                                                        |
-| `npm run build`          | Production build, including the TypeScript check                        |
-| `npm test`               | Vitest unit tests                                                       |
+| Command                  | Does                                                                                                                                                                     |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `npm install`            | Installs dependencies                                                                                                                                                    |
+| `npx prisma generate`    | Generates the Prisma client into `src/generated/prisma` (not committed)                                                                                                  |
+| `npx prisma migrate dev` | Applies migrations; run it with `DATABASE_URL` pointing at Neon's direct host (without `-pooler`): through the pooler a failed run can leave Prisma's advisory lock held |
+| `npm run dev:all`        | Runs Next.js, the Inngest Dev Server and ngrok together (mprocs)                                                                                                         |
+| `npm run dev`            | Runs Next.js only, on port 3000                                                                                                                                          |
+| `npm run inngest:dev`    | Runs the Inngest Dev Server on port 8288                                                                                                                                 |
+| `npm run lint`           | Biome lint and format check                                                                                                                                              |
+| `npm run format`         | Biome formatting                                                                                                                                                         |
+| `npm run build`          | Production build, including the TypeScript check                                                                                                                         |
+| `npm test`               | Vitest unit tests                                                                                                                                                        |
 
 Workflows only run with the Inngest Dev Server up. ngrok is needed only to receive Google Form and Stripe webhooks locally.
 
@@ -54,14 +54,16 @@ src/
   lib/             # auth, database, polar, utils
 ```
 
-- Every tRPC query and mutation filters by `ctx.auth.user.id`. `protectedProcedure` requires a session; `premiumProcedure` also requires an active Polar subscription.
+- Every tRPC query and mutation filters by `ctx.auth.user.id`; `protectedProcedure` requires a session.
+- Plan limits live only in `src/features/plans/limits.ts` and are enforced on the server (`assertCanCreateWorkflow`, `assertCanCreateCredential`). A run starts only through `startExecution`, which checks the limits and records the run in one transaction holding a per-user lock; webhooks go through `startWebhookRun`, which never tells the caller why a run was refused. `EXECUTIONS_DISABLED=true` pauses every new run.
 - Pages prefetch on the server and render through `HydrateClient` with Suspense and an error boundary; lists use `src/components/entity-components.tsx`.
 - Every dashboard page sits in `PageContainer` (lists through `EntityContainer`), so lists, forms and details keep the same width and edges. Node dialogs use `max-h-[90vh] overflow-y-auto` so their actions stay on screen.
 - A node lives in its own folder under `src/features/executions/components/` or `src/features/triggers/components/`, with `node.tsx`, `dialog.tsx`, `executor.ts` and `actions.ts`. Adding one also means a `NodeType` value and migration, a channel in `src/inngest/channels/` made with `createNodeStatusChannel`, and an entry in `executor-registry.ts`, `src/config/node-components.ts` and `src/components/node-selector.tsx`.
-- Realtime channels are per user (`user:<id>:<node>`). Subscription tokens come only from `createNodeStatusToken`, which reads the session. Executors publish with `inngest.realtime.publish` (`step.realtime.publish` would add a step per status change), and only inside a step callback: code outside steps runs again whenever Inngest resumes the function.
+- Realtime channels are per user (`user:<id>:<node>`). Subscription tokens come only from `createNodeStatusToken`, which reads the session. Executors report through `report` (`createNodeReporter`), which publishes the status and records the node's `NodeExecution` row: `loading` and `success` only inside a step callback, because code outside steps runs again whenever Inngest resumes the function.
 - AI executors get keys only through `getCredentialValue`, which checks the owner and the provider type, and only inside `step.ai.wrap`. They never read provider keys from the environment: the AI SDK providers fall back to `OPENAI_API_KEY` and friends when given no key, so a node without a credential must fail before a provider is created.
 - Credential values are encrypted with `src/lib/encryption.ts` (`ENCRYPTION_KEY`, 32 bytes base64) and never returned to the client: credential queries omit `value`.
-- The `execute-workflow` function records each run in `Execution`: created at start, completed at the end, marked failed by `onFailure`.
+- The `execute-workflow` function records each run in `Execution`: created by `startExecution`, completed at the end, marked failed by `onFailure` or, when cancelled, by `mark-cancelled-execution`. Stored run data goes through `capJson`, which masks secrets and truncates values over 32 KB.
+- Guests use Better Auth's `anonymous` plugin. Their data moves only into an account created from the guest session (`moveGuestData`), and a nightly function deletes guests inactive for 7 days.
 - Never import a value from a `"use client"` file into server code: on the server it is a client reference, not the value. Shared constants go in their own module, as `models.ts` does for the AI model lists.
 
 ## Comments
