@@ -24,6 +24,10 @@ describe("isBlockedAddress", () => {
     "::ffff:7f00:1",
     "64:ff9b::7f00:1",
     "::127.0.0.1",
+    "2002:7f00:1::",
+    "2001:0:4136:e378::1",
+    "2001:db8::1",
+    "100::1",
   ])("blocks %s", (ip) => {
     expect(isBlockedAddress(ip)).toBe(true);
   });
@@ -34,6 +38,7 @@ describe("isBlockedAddress", () => {
     "172.32.0.1",
     "100.128.0.1",
     "2606:4700:4700::1111",
+    "2001:4860:4860::8888",
     "::ffff:8.8.8.8",
   ])("allows %s", (ip) => {
     expect(isBlockedAddress(ip)).toBe(false);

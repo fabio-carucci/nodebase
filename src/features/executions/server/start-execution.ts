@@ -12,6 +12,13 @@ import { ExecutionStatus, ExecutionTrigger } from "@/generated/prisma/enums";
 import { inngest } from "@/inngest/client";
 import prisma from "@/lib/database";
 
+// The pg driver adapter reports the constraint name under
+// meta.driverAdapterError, not meta.target.
+const isEventIdConflict = (error: unknown) =>
+  error instanceof Prisma.PrismaClientKnownRequestError &&
+  error.code === "P2002" &&
+  JSON.stringify(error.meta ?? {}).includes("inngestEventId");
+
 export class DuplicateRunError extends Error {
   constructor(readonly inngestEventId: string) {
     super("This event already started a run");
@@ -57,10 +64,7 @@ export const startExecution = async (
         data: { workflowId, userId: user.id, inngestEventId, trigger },
       })
       .catch((error: unknown) => {
-        if (
-          error instanceof Prisma.PrismaClientKnownRequestError &&
-          error.code === "P2002"
-        ) {
+        if (isEventIdConflict(error)) {
           throw new DuplicateRunError(inngestEventId);
         }
         throw error;
@@ -74,6 +78,12 @@ export const startExecution = async (
       data: { workflowId, userId: user.id, trigger, initialData },
     });
   } catch (error) {
+    // A keyed run that never reached Inngest must not block the sender's
+    // retry, which would otherwise be answered as a duplicate.
+    if (eventKey) {
+      await prisma.execution.delete({ where: { inngestEventId } });
+      throw error;
+    }
     await prisma.execution.update({
       where: { inngestEventId },
       data: {
