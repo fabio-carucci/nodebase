@@ -6,6 +6,7 @@ import type { NodeStatusChannel } from "@/inngest/channels/node-status";
 import type { inngest } from "@/inngest/client";
 import prisma from "@/lib/database";
 import { capJson } from "./json-cap";
+import { redactSecrets } from "./redact-secrets";
 
 export interface NodeReporter {
   /** Call inside a step callback, so a replay does not report it again. */
@@ -46,7 +47,9 @@ export const createNodeReporter = ({
   const status = channel({ userId }).status;
 
   const error = async (cause: unknown) => {
-    const message = cause instanceof Error ? cause.message : String(cause);
+    const message = redactSecrets(
+      cause instanceof Error ? cause.message : String(cause),
+    ) as string;
     const now = new Date();
     await Promise.all([
       publish(status, { nodeId, status: "error", error: message }),
