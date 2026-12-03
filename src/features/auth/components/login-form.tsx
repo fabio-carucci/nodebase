@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
+import { signInWithSocial } from "../lib/social-sign-in";
 
 const loginSchema = z.object({
   email: z.email("Please enter a valid email"),
@@ -80,6 +81,7 @@ const LoginForm = () => {
                     variant="outline"
                     className="w-full"
                     type="button"
+                    onClick={() => signInWithSocial("github")}
                     disabled={isPending}
                   >
                     <Image
@@ -94,6 +96,7 @@ const LoginForm = () => {
                     variant="outline"
                     className="w-full"
                     type="button"
+                    onClick={() => signInWithSocial("google")}
                     disabled={isPending}
                   >
                     <Image
