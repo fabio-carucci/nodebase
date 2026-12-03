@@ -1,21 +1,33 @@
 import { useRealtime } from "inngest/react";
-import type { Realtime } from "inngest/realtime";
+import { useMemo, useState } from "react";
 import type { NodeStatus } from "@/components/react-flow/node-status-indicator";
 import { nodeStatusSchema } from "@/inngest/channels/node-status";
+import {
+  guardTokenRefresh,
+  type TokenRefresh,
+} from "../lib/guard-token-refresh";
 
 interface UseNodeStatusOptions {
   nodeId: string;
-  refreshToken: () => Promise<Realtime.Subscribe.Token>;
+  refreshToken: TokenRefresh;
 }
 
 export function useNodeStatus({
   nodeId,
   refreshToken,
 }: UseNodeStatusOptions): NodeStatus {
+  // Without a session every reconnect would ask for a token again, forever.
+  const [signedOut, setSignedOut] = useState(false);
+  const token = useMemo(
+    () => guardTokenRefresh(refreshToken, () => setSignedOut(true)),
+    [refreshToken],
+  );
+
   // The editor stays open across runs: the defaults would drop statuses
   // published while the tab is hidden and stop listening after the first run.
   const { messages } = useRealtime({
-    token: refreshToken,
+    token,
+    enabled: !signedOut,
     topics: ["status"],
     pauseOnHidden: false,
     autoCloseOnTerminal: false,

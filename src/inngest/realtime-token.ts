@@ -8,7 +8,9 @@ import { inngest } from "./client";
 export async function createNodeStatusToken(channelDef: NodeStatusChannel) {
   const session = await auth.api.getSession({ headers: await headers() });
 
-  if (!session) throw new Error("Unauthorized");
+  // Errors from server actions reach the browser redacted in production, so a
+  // signed-out caller gets `null`, which the editor can tell apart.
+  if (!session) return null;
 
   // A server action can only return plain data, so the token carries the
   // channel name rather than the channel instance and its schema.
