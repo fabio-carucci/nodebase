@@ -10,7 +10,8 @@ const safeId = (id: string) => JSON.stringify(id).slice(0, 64);
 /**
  * Starts a webhook-triggered run and answers the webhook caller. The caller is
  * not authenticated, so the body never says why a run was refused (that would
- * reveal the owner's plan or which workflow ids exist); the reason is logged.
+ * reveal the owner's plan); the reason is logged. Status codes still tell an
+ * unknown workflow (404) from a refused (403) or busy (429) run.
  */
 export const startWebhookRun = async (
   workflowId: string,
