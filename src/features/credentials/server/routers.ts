@@ -1,3 +1,4 @@
+import { TRPCError } from "@trpc/server";
 import z from "zod";
 import { PAGINATION } from "@/config/constants";
 import { CredentialType } from "@/generated/prisma/enums";
@@ -53,6 +54,22 @@ export const credentialsRouter = createTRPCRouter({
     )
     .mutation(async ({ input, ctx }) => {
       const { id, name, type, value } = input;
+
+      if (!value) {
+        const current = await prisma.credential.findUniqueOrThrow({
+          where: { id, userId: ctx.auth.user.id },
+          select: { type: true },
+        });
+
+        // The stored key belongs to the old provider and would be sent to the
+        // new one.
+        if (current.type !== type) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "Enter the new provider's API key when changing the type",
+          });
+        }
+      }
 
       return prisma.credential.update({
         where: {

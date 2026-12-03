@@ -87,7 +87,18 @@ export const CredentialForm = ({
   const { handleError, modal } = useUpgradeModal();
 
   const form = useForm<FormValues>({
-    resolver: zodResolver(isEdit ? formSchema : createFormSchema),
+    resolver: zodResolver(
+      isEdit
+        ? formSchema.refine(
+            (values) => values.type === initialData?.type || !!values.value,
+            {
+              path: ["value"],
+              message:
+                "Enter the new provider's API key when changing the type",
+            },
+          )
+        : createFormSchema,
+    ),
     defaultValues: {
       name: initialData?.name ?? "",
       type: initialData?.type ?? CredentialType.OPENAI,
