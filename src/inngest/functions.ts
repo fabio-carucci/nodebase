@@ -1,6 +1,8 @@
 import { NonRetriableError } from "inngest";
 import { deleteInactiveGuests } from "@/features/auth/server/inactive-guests";
 import { getExecutor } from "@/features/executions/lib/executor-registry";
+import { capJson } from "@/features/executions/lib/json-cap";
+import { createNodeReporter } from "@/features/executions/lib/node-reporter";
 import { markRunCancelled } from "@/features/executions/server/mark-run-cancelled";
 import { Prisma } from "@/generated/prisma/client";
 import {
@@ -38,7 +40,7 @@ export const executeWorkflow = inngest.createFunction(
     if (!workflowId) throw new NonRetriableError("Workflow ID is missing");
     if (!inngestEventId) throw new NonRetriableError("Event ID is missing");
 
-    await step.run("create-execution", () =>
+    const execution = await step.run("create-execution", () =>
       prisma.execution.upsert({
         where: { inngestEventId },
         create: {
@@ -89,16 +91,23 @@ export const executeWorkflow = inngest.createFunction(
 
     // Execute each node
     for (const node of sortedNodes) {
-      const executor = getExecutor(node.type as NodeType);
-      context = await executor({
+      const { execute, channel } = getExecutor(node.type as NodeType);
+      context = await execute({
         data: node.data as Record<string, unknown>,
         nodeId: node.id,
         userId,
         context,
         step,
-        // Client-level publish: step.realtime.publish would add one step per
-        // status change and spend the Inngest step quota.
-        publish: inngest.realtime.publish,
+        report: createNodeReporter({
+          executionId: execution.id,
+          nodeId: node.id,
+          nodeType: node.type as NodeType,
+          userId,
+          channel,
+          // Client-level publish: step.realtime.publish would add one step
+          // per status change and spend the Inngest step quota.
+          publish: inngest.realtime.publish,
+        }),
       });
     }
 
@@ -107,7 +116,7 @@ export const executeWorkflow = inngest.createFunction(
         where: { inngestEventId },
         data: {
           status: ExecutionStatus.SUCCESS,
-          output: context as Prisma.InputJsonValue,
+          output: capJson(context) ?? undefined,
           completedAt: new Date(),
         },
       }),

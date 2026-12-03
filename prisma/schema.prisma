@@ -190,6 +190,8 @@ model Execution {
   errorStack String?
   output     Json?
 
+  nodes NodeExecution[]
+
   inngestEventId String  @unique
   inngestRunId   String?
 
@@ -199,4 +201,23 @@ model Execution {
   @@index([workflowId])
   @@index([inngestRunId])
   @@map("execution")
+}
+
+model NodeExecution {
+  id          String    @id @default(cuid())
+  executionId String
+  execution   Execution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+
+  nodeId   String
+  nodeType NodeType
+  status   ExecutionStatus @default(RUNNING)
+  input    Json?
+  output   Json?
+  error    String?
+
+  startedAt   DateTime  @default(now())
+  completedAt DateTime?
+
+  @@unique([executionId, nodeId])
+  @@map("node_execution")
 }

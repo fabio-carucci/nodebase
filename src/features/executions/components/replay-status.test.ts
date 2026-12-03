@@ -31,51 +31,67 @@ const run = async (
   step: unknown,
   data: Record<string, unknown> = {},
 ) => {
-  const publish = vi.fn();
+  const report = {
+    loading: vi.fn(),
+    success: vi.fn(),
+    error: vi.fn(),
+    fail: vi.fn(async (message: string) => new Error(message)),
+  };
   await executor({
     data,
     nodeId: "n1",
     userId: "u1",
     context: {},
     step,
-    publish,
+    report,
   } as unknown as NodeExecutorParams<never>);
-  return publish;
+  return {
+    calls: () => [
+      ...report.loading.mock.calls.map(() => "loading"),
+      ...report.success.mock.calls.map(() => "success"),
+    ],
+    report,
+  };
 };
 
 describe("node status on replay", () => {
   it("manual trigger publishes loading then success when the step runs", async () => {
-    const publish = await run(manualTriggerExecutor, freshStep());
+    const { calls } = await run(manualTriggerExecutor, freshStep());
 
-    expect(publish.mock.calls.map(([, payload]) => payload.status)).toEqual([
-      "loading",
-      "success",
-    ]);
+    expect(calls()).toEqual(["loading", "success"]);
   });
 
   it("manual trigger publishes nothing when its step is replayed", async () => {
-    const publish = await run(manualTriggerExecutor, replayedStep({}));
+    const { calls } = await run(manualTriggerExecutor, replayedStep({}));
 
-    expect(publish).not.toHaveBeenCalled();
+    expect(calls()).toEqual([]);
   });
 
   it("http request publishes nothing when its step is replayed", async () => {
-    const publish = await run(httpRequestExecutor, replayedStep({ out: {} }), {
-      variableName: "out",
-      endpoint: "https://example.com",
-      method: "GET",
-    });
+    const { calls } = await run(
+      httpRequestExecutor,
+      replayedStep({ out: {} }),
+      {
+        variableName: "out",
+        endpoint: "https://example.com",
+        method: "GET",
+      },
+    );
 
-    expect(publish).not.toHaveBeenCalled();
+    expect(calls()).toEqual([]);
   });
 
   it("ai node publishes nothing when its step is replayed", async () => {
-    const publish = await run(anthropicExecutor, replayedStep({ text: "hi" }), {
-      variableName: "out",
-      userPrompt: "Hello",
-      credentialId: "c1",
-    });
+    const { calls } = await run(
+      anthropicExecutor,
+      replayedStep({ text: "hi" }),
+      {
+        variableName: "out",
+        userPrompt: "Hello",
+        credentialId: "c1",
+      },
+    );
 
-    expect(publish).not.toHaveBeenCalled();
+    expect(calls()).toEqual([]);
   });
 });
