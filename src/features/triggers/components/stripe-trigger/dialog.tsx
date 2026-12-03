@@ -153,27 +153,33 @@ export const StripeDialog = ({
             <ul className="text-sm text-muted-foreground space-y-1">
               <li>
                 <code className="bg-background px-1 py-0.5 rounded">
-                  {"{stripe.amount}"}
+                  {"{{stripe.eventType}}"}
                 </code>{" "}
-                - Payment Amount
+                - Event type, e.g. payment_intent.succeeded
               </li>
               <li>
                 <code className="bg-background px-1 py-0.5 rounded">
-                  {"{stripe.currency}"}
+                  {"{{stripe.raw.amount}}"}
                 </code>{" "}
-                - Currency Code
+                - Amount, in the smallest currency unit
               </li>
               <li>
                 <code className="bg-background px-1 py-0.5 rounded">
-                  {"{stripe.customerId}"}
+                  {"{{stripe.raw.currency}}"}
+                </code>{" "}
+                - Currency code
+              </li>
+              <li>
+                <code className="bg-background px-1 py-0.5 rounded">
+                  {"{{stripe.raw.customer}}"}
                 </code>{" "}
                 - Customer ID
               </li>
               <li>
                 <code className="bg-background px-1 py-0.5 rounded">
-                  {"{json stripe}"}
+                  {"{{json stripe}}"}
                 </code>{" "}
-                - Full Event Data as JSON
+                - The whole event as JSON
               </li>
             </ul>
           </div>
