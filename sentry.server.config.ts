@@ -13,9 +13,11 @@ Sentry.init({
 
   integrations: [
     // Add the Vercel AI SDK integration to sentry.server.config.ts
+    // Prompts and responses carry user data: the privacy page promises they
+    // never reach Sentry.
     Sentry.vercelAIIntegration({
-      recordInputs: true,
-      recordOutputs: true,
+      recordInputs: false,
+      recordOutputs: false,
     }),
     // send console.log, console.warn, and console.error calls as logs to Sentry
     Sentry.consoleLoggingIntegration({ levels: ["log", "warn", "error"] }),

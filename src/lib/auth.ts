@@ -32,6 +32,9 @@ const socialProviders = {
 };
 
 export const auth = betterAuth({
+  // Cascades remove workflows, credentials, runs and sessions; the Polar
+  // plugin deletes the customer.
+  user: { deleteUser: { enabled: true } },
   databaseHooks: {
     user: {
       create: {

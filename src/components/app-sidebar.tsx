@@ -7,11 +7,15 @@ import {
   HistoryIcon,
   KeyIcon,
   LogOutIcon,
+  ShieldIcon,
   StarIcon,
+  Trash2Icon,
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useState } from "react";
+import { DeleteAccountDialog } from "@/features/auth/components/delete-account-dialog";
 import { usePlan } from "@/features/plans/hooks/use-plan";
 import { useHasActiveSubscription } from "@/features/subscriptions/hooks/use-subscription";
 import { useUpgradeModal } from "@/hooks/use-upgrade-modal";
@@ -59,6 +63,7 @@ export const AppSidebar = () => {
   const { data: plan } = usePlan();
   const { openModal, modal } = useUpgradeModal();
   const queryClient = useQueryClient();
+  const [deleteOpen, setDeleteOpen] = useState(false);
 
   return (
     <Sidebar collapsible="icon">
@@ -103,6 +108,11 @@ export const AppSidebar = () => {
       </SidebarContent>
       <SidebarFooter>
         {modal}
+        <DeleteAccountDialog
+          open={deleteOpen}
+          onOpenChange={setDeleteOpen}
+          isGuest={!!plan?.isGuest}
+        />
         {plan && (
           <p className="px-4 text-xs text-sidebar-foreground/85 group-data-[collapsible=icon]:hidden">
             Runs today {plan.usage.executionsToday}/
@@ -160,6 +170,28 @@ export const AppSidebar = () => {
             >
               <LogOutIcon className="size-4" />
               <span>Sign out</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              tooltip="Delete account"
+              onClick={() => setDeleteOpen(true)}
+              className="gap-x-4 h-10 px-4"
+            >
+              <Trash2Icon className="size-4" />
+              <span>Delete account</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              tooltip="Privacy"
+              asChild
+              className="gap-x-4 h-10 px-4"
+            >
+              <Link href="/privacy">
+                <ShieldIcon className="size-4" />
+                <span>Privacy</span>
+              </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
