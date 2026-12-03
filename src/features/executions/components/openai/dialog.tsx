@@ -88,6 +88,20 @@ export const OpenaiDialog = ({
     }
   }, [open, defaultValues, form]);
 
+  // A credential deleted after the node was configured would otherwise stay in
+  // the form, look empty in the select and still pass validation.
+  useEffect(() => {
+    const credentialId = form.getValues("credentialId");
+    if (
+      open &&
+      credentials &&
+      credentialId &&
+      !credentials.some((credential) => credential.id === credentialId)
+    ) {
+      form.setValue("credentialId", "");
+    }
+  }, [open, credentials, form]);
+
   const watchVariableName = form.watch("variableName") || "myOpenai";
 
   const handleSubmit = (values: OpenaiFormValues) => {
@@ -97,7 +111,7 @@ export const OpenaiDialog = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>OpenAI Configuration</DialogTitle>
           <DialogDescription>
@@ -155,6 +169,8 @@ export const OpenaiDialog = ({
                       No OpenAI credential yet.{" "}
                       <Link
                         href="/credentials/new"
+                        target="_blank"
+                        rel="noopener noreferrer"
                         className="text-blue-500 underline"
                       >
                         Add one
