@@ -25,7 +25,11 @@ export const signInAsGuest = async () => {
   const { error } = await authClient.signIn.anonymous();
 
   if (error) {
-    toast.error(error.message ?? "Could not start a guest session");
+    toast.error(
+      error.status === 429
+        ? "Too many guest sessions from your network. Try again later, or sign up."
+        : (error.message ?? "Could not start a guest session"),
+    );
     return false;
   }
   return true;

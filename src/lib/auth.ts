@@ -35,6 +35,20 @@ export const auth = betterAuth({
   // Cascades remove workflows, credentials, runs and sessions; the Polar
   // plugin deletes the customer.
   user: { deleteUser: { enabled: true } },
+  rateLimit: {
+    enabled:
+      process.env.NODE_ENV === "production" ||
+      process.env.AUTH_RATE_LIMIT === "on",
+    // Memory storage is per instance: on Vercel each function would count
+    // on its own.
+    storage: "database",
+    customRules: {
+      "/sign-in/anonymous": { window: 3600, max: 10 },
+    },
+  },
+  // The client IP comes from x-forwarded-for, which Vercel sets itself and
+  // overwrites; another host may need a different header here.
+  advanced: { ipAddress: { ipAddressHeaders: ["x-forwarded-for"] } },
   databaseHooks: {
     user: {
       create: {
