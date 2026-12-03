@@ -105,6 +105,8 @@ model Workflow {
   connections Connection[]
   executions  Execution[]
 
+  isSample  Boolean  @default(false)
+
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -165,6 +167,11 @@ model Connection {
   @@map("connection")
 }
 
+enum ExecutionTrigger {
+  MANUAL
+  WEBHOOK
+}
+
 enum ExecutionStatus {
   RUNNING
   SUCCESS
@@ -177,6 +184,7 @@ model Execution {
   workflow   Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
 
   status     ExecutionStatus @default(RUNNING)
+  trigger    ExecutionTrigger @default(MANUAL)
   error      String?
   errorStack String?
   output     Json?

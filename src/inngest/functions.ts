@@ -2,7 +2,11 @@ import { NonRetriableError } from "inngest";
 import { getExecutor } from "@/features/executions/lib/executor-registry";
 import { markRunCancelled } from "@/features/executions/server/mark-run-cancelled";
 import { Prisma } from "@/generated/prisma/client";
-import { ExecutionStatus, type NodeType } from "@/generated/prisma/enums";
+import {
+  ExecutionStatus,
+  ExecutionTrigger,
+  type NodeType,
+} from "@/generated/prisma/enums";
 import prisma from "@/lib/database";
 import { inngest } from "./client";
 import { topologicalSort } from "./utils";
@@ -36,7 +40,15 @@ export const executeWorkflow = inngest.createFunction(
     await step.run("create-execution", () =>
       prisma.execution.upsert({
         where: { inngestEventId },
-        create: { workflowId, inngestEventId, inngestRunId: runId },
+        create: {
+          workflowId,
+          inngestEventId,
+          inngestRunId: runId,
+          trigger:
+            event.data.trigger === ExecutionTrigger.WEBHOOK
+              ? ExecutionTrigger.WEBHOOK
+              : ExecutionTrigger.MANUAL,
+        },
         // A rerun from the Inngest dashboard reuses the event id: start the
         // record over instead of keeping the previous run's outcome.
         update: {
