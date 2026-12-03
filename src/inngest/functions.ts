@@ -3,6 +3,7 @@ import { deleteInactiveGuests } from "@/features/auth/server/inactive-guests";
 import { getExecutor } from "@/features/executions/lib/executor-registry";
 import { capJson } from "@/features/executions/lib/json-cap";
 import { createNodeReporter } from "@/features/executions/lib/node-reporter";
+import { failExecution } from "@/features/executions/server/fail-execution";
 import { markRunCancelled } from "@/features/executions/server/mark-run-cancelled";
 import { Prisma } from "@/generated/prisma/client";
 import {
@@ -22,15 +23,7 @@ export const executeWorkflow = inngest.createFunction(
       const inngestEventId = event.data.event.id;
       if (!inngestEventId) return;
 
-      await prisma.execution.updateMany({
-        where: { inngestEventId },
-        data: {
-          status: ExecutionStatus.FAILED,
-          error: error.message,
-          errorStack: error.stack,
-          completedAt: new Date(),
-        },
-      });
+      await failExecution(inngestEventId, error);
     },
   },
   async ({ event, step, runId }) => {
