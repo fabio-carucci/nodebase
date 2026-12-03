@@ -46,7 +46,7 @@ const PrivacyPage = () => (
           <li>
             Your runs: when each one ran, whether it succeeded, and what each
             node received and returned. Values that look like secrets are
-            masked, and long values are cut at 32 KB.
+            masked, and any value over 32 KB is replaced by a note of its size.
           </li>
           <li>
             A cookie that keeps you signed in, and your theme choice in your
@@ -66,9 +66,10 @@ const PrivacyPage = () => (
             taken. Guests are not sent to Polar.
           </li>
           <li>
-            Sentry receives error reports and performance traces from the live
-            site, without AI prompts or responses. In the browser it can record
-            a replay of the session with all text and inputs masked.
+            Sentry receives error reports, performance traces and server logs
+            from the live site, without AI prompts or responses. In the browser
+            it can record a replay of the session with all text and inputs
+            masked.
           </li>
           <li>
             The AI provider you choose (OpenAI, Anthropic or Google) receives
@@ -90,8 +91,8 @@ const PrivacyPage = () => (
         <p>
           In the app, choose Delete account at the bottom of the sidebar and
           type <strong>delete</strong> to confirm. Your account, workflows,
-          credentials, runs and sessions are deleted at once, and so is your
-          Polar customer profile.
+          credentials, runs and sessions are deleted at once, and Nodebase asks
+          Polar to delete your customer profile.
         </p>
       </Section>
 

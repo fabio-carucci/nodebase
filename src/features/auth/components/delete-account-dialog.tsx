@@ -20,24 +20,28 @@ import { authClient } from "@/lib/auth-client";
 
 const CONFIRMATION = "delete";
 
-/** Deletes the signed-in account, guest or not, after the user types "delete". */
+/** Deletes the signed-in account or guest session after the user types "delete". */
 export const DeleteAccountDialog = ({
   open,
   onOpenChange,
-  isGuest,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  isGuest: boolean;
 }) => {
   const router = useRouter();
+  const { data: session, isPending: sessionPending } = authClient.useSession();
+  const isGuest = !!session?.user.isAnonymous;
   const queryClient = useQueryClient();
   const [typed, setTyped] = useState("");
   const [pending, setPending] = useState(false);
 
   const deleteAccount = async () => {
     setPending(true);
-    const { error } = await authClient.deleteUser();
+    // /delete-user refuses sessions older than a day without a password, and
+    // a guest has neither a password nor a way to log in again.
+    const { error } = isGuest
+      ? await authClient.deleteAnonymousUser()
+      : await authClient.deleteUser();
     if (error) {
       setPending(false);
       toast.error(
@@ -84,7 +88,11 @@ export const DeleteAccountDialog = ({
           <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
           <Button
             variant="destructive"
-            disabled={typed.trim().toLowerCase() !== CONFIRMATION || pending}
+            disabled={
+              typed.trim().toLowerCase() !== CONFIRMATION ||
+              pending ||
+              sessionPending
+            }
             onClick={deleteAccount}
           >
             {pending ? "Deleting…" : "Delete account"}

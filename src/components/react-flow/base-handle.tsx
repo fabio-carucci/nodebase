@@ -11,13 +11,7 @@ export function BaseHandle({
   ...props
 }: ComponentProps<typeof Handle>) {
   return (
-    <Handle
-      {...props}
-      className={cn(
-        "h-[11px] w-[11px] rounded-full border-2 border-primary bg-card transition",
-        className,
-      )}
-    >
+    <Handle {...props} className={cn("transition", className)}>
       {children}
     </Handle>
   );

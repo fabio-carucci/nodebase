@@ -23,7 +23,6 @@ export const HowItWorks = () => (
   <LandingContainer className="mt-24 md:mt-32">
     <h2 className="text-3xl font-semibold md:text-4xl">How it works</h2>
     <div className="relative mt-12">
-      {/* The line joins the step markers the way edges join nodes in the editor. */}
       <div
         aria-hidden
         className="absolute top-7 right-[calc((100%-4rem)/3)] left-7 hidden h-0.5 bg-primary/30 md:block"

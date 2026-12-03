@@ -108,11 +108,7 @@ export const AppSidebar = () => {
       </SidebarContent>
       <SidebarFooter>
         {modal}
-        <DeleteAccountDialog
-          open={deleteOpen}
-          onOpenChange={setDeleteOpen}
-          isGuest={!!plan?.isGuest}
-        />
+        <DeleteAccountDialog open={deleteOpen} onOpenChange={setDeleteOpen} />
         {plan && (
           <p className="px-4 text-xs text-sidebar-foreground/85 group-data-[collapsible=icon]:hidden">
             Runs today {plan.usage.executionsToday}/

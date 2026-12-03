@@ -207,6 +207,16 @@
   --xy-controls-button-color-hover: var(--foreground);
   --xy-controls-button-border-color: var(--border);
   --xy-attribution-background-color: transparent;
+  --xy-handle-background-color: var(--card);
+  --xy-handle-border-color: var(--primary);
+}
+
+/* xyflow sizes handles inside its own cascade layer, declared after
+   Tailwind's: utility classes on <Handle> lose to it, plain rules do not. */
+.react-flow__handle {
+  width: 11px;
+  height: 11px;
+  border-width: 2px;
 }
 
 .react-flow__minimap,
