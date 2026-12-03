@@ -8,18 +8,19 @@ Nodebase is a workflow automation app in the style of n8n: a trigger (manual, Go
 
 ## Commands
 
-| Command                  | Does                                                                                                                                                                     |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `npm install`            | Installs dependencies                                                                                                                                                    |
-| `npx prisma generate`    | Generates the Prisma client into `src/generated/prisma` (not committed)                                                                                                  |
-| `npx prisma migrate dev` | Applies migrations; run it with `DATABASE_URL` pointing at Neon's direct host (without `-pooler`): through the pooler a failed run can leave Prisma's advisory lock held |
-| `npm run dev:all`        | Runs Next.js, the Inngest Dev Server and ngrok together (mprocs)                                                                                                         |
-| `npm run dev`            | Runs Next.js only, on port 3000                                                                                                                                          |
-| `npm run inngest:dev`    | Runs the Inngest Dev Server on port 8288                                                                                                                                 |
-| `npm run lint`           | Biome lint and format check                                                                                                                                              |
-| `npm run format`         | Biome formatting                                                                                                                                                         |
-| `npm run build`          | Production build, including the TypeScript check                                                                                                                         |
-| `npm test`               | Vitest unit tests                                                                                                                                                        |
+| Command                  | Does                                                                    |
+| ------------------------ | ----------------------------------------------------------------------- |
+| `npm install`            | Installs dependencies                                                   |
+| `npx prisma generate`    | Generates the Prisma client into `src/generated/prisma` (not committed) |
+| `npx prisma migrate dev` | Applies migrations through `DIRECT_URL` (Neon's direct host)            |
+| `npm run dev:all`        | Runs Next.js, the Inngest Dev Server and ngrok together (mprocs)        |
+| `npm run dev`            | Runs Next.js only, on port 3000                                         |
+| `npm run inngest:dev`    | Runs the Inngest Dev Server on port 8288                                |
+| `npm run lint`           | Biome lint and format check                                             |
+| `npm run format`         | Biome formatting                                                        |
+| `npm run vercel-build`   | What Vercel runs: Prisma client, pending migrations, then the build     |
+| `npm run build`          | Production build, including the TypeScript check                        |
+| `npm test`               | Vitest unit tests                                                       |
 
 Workflows only run with the Inngest Dev Server up. ngrok is needed only to receive Google Form and Stripe webhooks locally.
 
