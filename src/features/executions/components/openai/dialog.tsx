@@ -171,7 +171,7 @@ export const OpenaiDialog = ({
                         href="/credentials/new"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-blue-500 underline"
+                        className="text-primary underline"
                       >
                         Add one
                       </Link>
@@ -209,7 +209,7 @@ export const OpenaiDialog = ({
                       href="https://platform.openai.com/docs/models"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-blue-500 underline"
+                      className="text-primary underline"
                     >
                       OpenAI Models Documentation
                     </a>

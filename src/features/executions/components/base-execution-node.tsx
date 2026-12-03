@@ -68,7 +68,7 @@ export const BaseExecutionNode = memo(
                   unoptimized
                 />
               ) : (
-                <Icon className="size-4 text-muted-foreground" />
+                <Icon className="size-4 text-primary" />
               )}
               {children}
               <BaseHandle

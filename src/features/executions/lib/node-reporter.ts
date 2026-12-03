@@ -7,6 +7,7 @@ import type { inngest } from "@/inngest/client";
 import prisma from "@/lib/database";
 import { capJson } from "./json-cap";
 import { redactSecrets } from "./redact-secrets";
+import { stopIfRunGone } from "./stop-if-run-gone";
 
 export interface NodeReporter {
   /** Call inside a step callback, so a replay does not report it again. */
@@ -39,11 +40,13 @@ export const createNodeReporter = ({
     "executionId" | "nodeId" | "nodeType"
   >;
   const record = (data: RowData, onCreate: RowData = {}) =>
-    prisma.nodeExecution.upsert({
-      where: { executionId_nodeId: { executionId, nodeId } },
-      create: { executionId, nodeId, nodeType, ...onCreate, ...data },
-      update: data,
-    });
+    prisma.nodeExecution
+      .upsert({
+        where: { executionId_nodeId: { executionId, nodeId } },
+        create: { executionId, nodeId, nodeType, ...onCreate, ...data },
+        update: data,
+      })
+      .catch(stopIfRunGone);
   const status = channel({ userId }).status;
 
   // A failure raised inside a step with fail() reaches the executor's outer

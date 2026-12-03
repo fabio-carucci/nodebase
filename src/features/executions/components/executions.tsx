@@ -24,12 +24,14 @@ export const ExecutionStatusIcon = ({
   className?: string;
 }) => {
   if (status === "SUCCESS") {
-    return <CheckCircle2Icon className={`${className} text-green-700`} />;
+    return <CheckCircle2Icon className={`${className} text-status-success`} />;
   }
   if (status === "FAILED") {
-    return <XCircleIcon className={`${className} text-red-700`} />;
+    return <XCircleIcon className={`${className} text-status-error`} />;
   }
-  return <Loader2Icon className={`${className} text-blue-700 animate-spin`} />;
+  return (
+    <Loader2Icon className={`${className} text-status-running animate-spin`} />
+  );
 };
 
 export const formatExecutionDuration = (startedAt: Date, completedAt: Date) =>

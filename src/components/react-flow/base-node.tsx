@@ -23,20 +23,20 @@ export function BaseNode({
   const node = (
     <div
       className={cn(
-        "bg-card text-card-foreground relative rounded-sm border border-muted-foreground hover:bg-accent",
+        "bg-card text-card-foreground relative rounded-md border border-primary/60 shadow-sm hover:bg-accent",
         className,
       )}
       {...props}
     >
       {props.children}
       {status === "error" && (
-        <XCircleIcon className="absolute right-0.5 bottom-0.5 size-2 text-red-700 stroke-3" />
+        <XCircleIcon className="absolute right-0.5 bottom-0.5 size-2 text-status-error stroke-3" />
       )}
       {status === "success" && (
-        <CheckCircle2Icon className="absolute right-0.5 bottom-0.5 size-2 text-green-700 stroke-3" />
+        <CheckCircle2Icon className="absolute right-0.5 bottom-0.5 size-2 text-status-success stroke-3" />
       )}
       {status === "loading" && (
-        <Loader2Icon className="absolute -right-0.5 -bottom-0.5 size-2 text-blue-700 stroke-3 animate-spin" />
+        <Loader2Icon className="absolute -right-0.5 -bottom-0.5 size-2 text-status-running stroke-3 animate-spin" />
       )}
     </div>
   );

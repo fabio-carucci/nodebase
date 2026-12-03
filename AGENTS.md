@@ -25,18 +25,18 @@ Workflows only run with the Inngest Dev Server up. ngrok is needed only to recei
 
 ## Stack
 
-| Concern          | Choice                                                                                                                 |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| App              | Next.js 16 App Router, React 19, TypeScript strict                                                                     |
-| API              | tRPC 11 with TanStack Query and superjson                                                                              |
-| Database         | PostgreSQL on Neon, Prisma 7 with the `pg` adapter                                                                     |
-| Auth and billing | Better Auth (email and password, GitHub, Google) with the Polar plugin, Polar in sandbox                               |
-| Workflow runs    | Inngest 4: one function executes the nodes in topological order and publishes each node's status over Inngest realtime |
-| AI               | AI SDK 7 with the OpenAI, Anthropic and Google providers                                                               |
-| Editor           | React Flow (`@xyflow/react`), Jotai for editor state                                                                   |
-| UI               | shadcn/ui in `src/components/ui`, Tailwind v4, lucide icons                                                            |
-| Monitoring       | Sentry, only when `NODE_ENV` is `production` (Vercel production and previews, a local `next start`)                    |
-| Lint and format  | Biome                                                                                                                  |
+| Concern          | Choice                                                                                                                                            |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| App              | Next.js 16 App Router, React 19, TypeScript strict                                                                                                |
+| API              | tRPC 11 with TanStack Query and superjson                                                                                                         |
+| Database         | PostgreSQL on Neon, Prisma 7 with the `pg` adapter                                                                                                |
+| Auth and billing | Better Auth (email and password, GitHub, Google) with the Polar plugin, Polar in sandbox                                                          |
+| Workflow runs    | Inngest 4: one function executes the nodes in topological order and publishes each node's status over Inngest realtime                            |
+| AI               | AI SDK 7 with the OpenAI, Anthropic and Google providers                                                                                          |
+| Editor           | React Flow (`@xyflow/react`), Jotai for editor state                                                                                              |
+| UI               | shadcn/ui in `src/components/ui`, Tailwind v4, lucide icons, next-themes (system, light, dark), Mozilla Headline and Mozilla Text via `next/font` |
+| Monitoring       | Sentry, only when `NODE_ENV` is `production` (Vercel production and previews, a local `next start`)                                               |
+| Lint and format  | Biome                                                                                                                                             |
 
 Next.js 16 differs from what models remember: before using a Next.js API, read its page in the docs bundled with the installed version, `node_modules/next/dist/docs/`.
 
@@ -45,7 +45,7 @@ Next.js 16 differs from what models remember: before using a Next.js API, read i
 ```
 prisma/            # schema and migrations
 src/
-  app/             # (auth) and (dashboard) route groups; api/ for auth, trpc, inngest, webhooks
+  app/             # (public) landing and privacy, (auth) and (dashboard) route groups; api/ for auth, trpc, inngest, webhooks
   features/<name>/ # components/, hooks/, server/ (tRPC router, prefetch, params loader), params.ts
   inngest/         # client, the execute-workflow function, realtime channels and tokens
   trpc/            # init (procedures), app router, client and server helpers
@@ -57,13 +57,14 @@ src/
 - Every tRPC query and mutation filters by `ctx.auth.user.id`; `protectedProcedure` requires a session.
 - Plan limits live only in `src/features/plans/limits.ts` and are enforced on the server (`assertCanCreateWorkflow`, `assertCanCreateCredential`). A run starts only through `startExecution`, which checks the limits and records the run in one transaction holding the user's lock (`lockUser`: manual runs refuse at once while it is held, webhook runs and creates wait up to 5 seconds); webhooks go through `startWebhookRun`, whose response body never says why a run was refused (the status code still does: 404, 403, 429). `EXECUTIONS_DISABLED=true` pauses every new run.
 - Pages prefetch on the server and render through `HydrateClient` with Suspense and an error boundary; lists use `src/components/entity-components.tsx`.
-- Every dashboard page sits in `PageContainer` (lists through `EntityContainer`), so lists, forms and details keep the same width and edges. Node dialogs use `max-h-[90vh] overflow-y-auto` so their actions stay on screen.
+- Every dashboard page sits in `PageContainer` (lists through `EntityContainer`), so lists, forms and details keep the same width and edges; public pages use `LandingContainer` (`src/features/landing`) with the same width and padding. Node dialogs use `max-h-[90vh] overflow-y-auto` so their actions stay on screen.
 - A node lives in its own folder under `src/features/executions/components/` or `src/features/triggers/components/`, with `node.tsx`, `dialog.tsx`, `executor.ts` and `actions.ts`. Adding one also means a `NodeType` value and migration, a channel in `src/inngest/channels/` made with `createNodeStatusChannel`, and an entry in `executor-registry.ts`, `src/config/node-components.ts` and `src/components/node-selector.tsx`.
 - Realtime channels are per user (`user:<id>:<node>`). Subscription tokens come only from `createNodeStatusToken`, which reads the session. Executors report through `report` (`createNodeReporter`), which publishes the status and records the node's `NodeExecution` row: `loading` and `success` only inside a step callback, because code outside steps runs again whenever Inngest resumes the function.
 - AI executors get keys only through `getCredentialValue`, which checks the owner and the provider type, and only inside `step.ai.wrap`. They never read provider keys from the environment: the AI SDK providers fall back to `OPENAI_API_KEY` and friends when given no key, so a node without a credential must fail before a provider is created.
 - Credential values are encrypted with `src/lib/encryption.ts` (`ENCRYPTION_KEY`, 32 bytes base64) and never returned to the client: credential queries omit `value`.
 - The `execute-workflow` function records each run in `Execution`: created by `startExecution`, completed at the end, marked failed by `onFailure`, by `mark-cancelled-execution` when cancelled, or by `fail-unstarted-runs` when Inngest never started it within 15 minutes. Stored run data goes through `capJson`, which masks secrets and truncates values over 32 KB. Runs belong to their user (`Execution.userId`) and outlive their workflow, so deleting a workflow cannot reset the daily limits.
 - Guests use Better Auth's `anonymous` plugin. Their data moves only into an account created from the guest session (`moveGuestData`), and a nightly function deletes guests inactive for 7 days.
+- Colours come from the tokens in `src/app/globals.css`, light and dark, checked for WCAG AA contrast; only node status colours (`status-success`, `status-error`, `status-running`) are semantic. React Flow's own variables are mapped to the tokens there too.
 - Never import a value from a `"use client"` file into server code: on the server it is a client reference, not the value. Shared constants go in their own module, as `models.ts` does for the AI model lists.
 
 ## Comments

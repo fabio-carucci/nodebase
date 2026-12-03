@@ -14,6 +14,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SidebarTrigger } from "@/components/ui/sidebar";
+import { TITLE_TEMPLATE } from "@/config/constants";
 import {
   useSuspenseWorkflow,
   useUpdateWorkflow,
@@ -56,6 +57,8 @@ export const EditorNameInput = ({ workflowId }: { workflowId: string }) => {
   useEffect(() => {
     if (workflow.name) {
       setName(workflow.name);
+      // The server sets the title only on load; a rename would leave it stale.
+      document.title = TITLE_TEMPLATE.replace("%s", workflow.name);
     }
   }, [workflow.name]);
 
