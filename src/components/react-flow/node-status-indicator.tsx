@@ -64,11 +64,11 @@ export const BorderLoadingIndicator = ({
         </style>
         <div
           className={cn(
-            "absolute inset-0 overflow-hidden rounded-sm",
+            "absolute inset-0 overflow-hidden rounded-md",
             className,
           )}
         >
-          <div className="spinner rounded-full bg-[conic-gradient(from_0deg_at_50%_50%,rgba(42,67,233,0.5)_0deg,rgba(42,138,246,0)_360deg)]" />
+          <div className="spinner rounded-full bg-[conic-gradient(from_0deg_at_50%_50%,var(--status-running)_0deg,transparent_360deg)]" />
         </div>
       </div>
       {children}
@@ -87,7 +87,7 @@ const StatusBorder = ({
     <>
       <div
         className={cn(
-          "absolute -top-[2px] -left-[2px] h-[calc(100%+4px)] w-[calc(100%+4px)] rounded-md border-3",
+          "absolute -top-[2px] -left-[2px] h-[calc(100%+4px)] w-[calc(100%+4px)] rounded-lg border-3",
           className,
         )}
       />

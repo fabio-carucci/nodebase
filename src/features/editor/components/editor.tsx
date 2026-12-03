@@ -22,7 +22,12 @@ import { nodeComponents } from "@/config/node-components";
 import { NodeType } from "@/generated/prisma/enums";
 import { editorAtom } from "../store/atoms";
 import { AddNodeButton } from "./add-node-button";
+import { DesktopNotice } from "./desktop-notice";
 import { ExecuteWorkflowButton } from "./execute-workflow-button";
+
+// Node names sit below the nodes, outside the bounds fitView measures. A bare
+// number would be read as pixels.
+const FIT_VIEW_OPTIONS = { padding: "12%" } as const;
 
 export const EditorLoading = () => {
   return <LoadingView message="Loading editor" />;
@@ -69,6 +74,7 @@ export const Editor = ({ workflowId }: { workflowId: string }) => {
         nodeTypes={nodeComponents}
         onInit={setEditor}
         fitView
+        fitViewOptions={FIT_VIEW_OPTIONS}
         snapGrid={[10, 10]}
         snapToGrid
         panOnScroll
@@ -76,8 +82,14 @@ export const Editor = ({ workflowId }: { workflowId: string }) => {
         selectionOnDrag
       >
         <Background />
-        <Controls />
-        <MiniMap />
+        <Controls fitViewOptions={FIT_VIEW_OPTIONS} />
+        <MiniMap className="hidden md:block" />
+        <Panel
+          position="top-left"
+          className="max-w-[calc(100%-5rem)] md:hidden"
+        >
+          <DesktopNotice />
+        </Panel>
         <Panel position="top-right">
           <AddNodeButton />
         </Panel>

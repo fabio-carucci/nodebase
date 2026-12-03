@@ -23,7 +23,7 @@ export function BaseNode({
   const node = (
     <div
       className={cn(
-        "bg-card text-card-foreground relative rounded-sm border border-muted-foreground hover:bg-accent",
+        "bg-card text-card-foreground relative rounded-md border border-primary/60 shadow-sm hover:bg-accent",
         className,
       )}
       {...props}

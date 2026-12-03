@@ -14,7 +14,7 @@ export function BaseHandle({
     <Handle
       {...props}
       className={cn(
-        "h-[11px] w-[11px] rounded-full border border-input bg-card transition",
+        "h-[11px] w-[11px] rounded-full border-2 border-primary bg-card transition",
         className,
       )}
     >
