@@ -1,10 +1,20 @@
 import "server-only";
 import prisma from "@/lib/database";
 
+const FRESH_ACCOUNT_MS = 5 * 60 * 1000;
+
+/**
+ * Only an account created by this sign-up receives guest data. Merging into an
+ * existing account on sign-in would let anyone who plants a guest session in a
+ * victim's browser push workflows and credentials into the victim's account.
+ */
+export const isFreshAccount = (createdAt: Date, now = new Date()) =>
+  now.getTime() - new Date(createdAt).getTime() < FRESH_ACCOUNT_MS;
+
 /**
  * Hands a guest's workflows and credentials (executions follow their workflow)
- * to the account the guest signed up or signed in with, without doubling the
- * sample workflows.
+ * to the account just created from the guest session, replacing the samples
+ * that account received at sign-up with the guest's own.
  */
 export const moveGuestData = async ({
   from,
@@ -16,19 +26,9 @@ export const moveGuestData = async ({
   guestCreatedAt: Date;
 }) => {
   await prisma.$transaction(async (tx) => {
-    // Samples newer than the guest belong to an account created by this sign-up.
     await tx.workflow.deleteMany({
       where: { userId: to, isSample: true, createdAt: { gte: guestCreatedAt } },
     });
-
-    const targetHasSamples =
-      (await tx.workflow.count({ where: { userId: to, isSample: true } })) > 0;
-    if (targetHasSamples) {
-      await tx.workflow.deleteMany({
-        where: { userId: from, isSample: true, executions: { none: {} } },
-      });
-    }
-
     await tx.workflow.updateMany({
       where: { userId: from },
       data: { userId: to },
