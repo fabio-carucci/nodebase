@@ -83,6 +83,17 @@ type EntityContainerProps = {
   pagination: React.ReactNode;
 };
 
+/** Width and padding shared by every dashboard page, so content keeps the same edges between lists, forms and details. */
+export const PageContainer = ({ children }: { children: React.ReactNode }) => {
+  return (
+    <div className="p-4 md:px-10 md:py-6 h-full">
+      <div className="mx-auto max-w-7xl w-full flex flex-col gap-y-8 h-full">
+        {children}
+      </div>
+    </div>
+  );
+};
+
 export const EntityContainer = ({
   children,
   header,
@@ -90,16 +101,14 @@ export const EntityContainer = ({
   pagination,
 }: EntityContainerProps) => {
   return (
-    <div className="p-4 md:px-10 md:py-6 h-full">
-      <div className="mx-auto max-w-7xl w-full flex flex-col gap-y-8 h-full">
-        {header}
-        <div className="flex flex-col gap-y-4 h-full">
-          {search}
-          {children}
-        </div>
-        {pagination}
+    <PageContainer>
+      {header}
+      <div className="flex flex-col gap-y-4 h-full">
+        {search}
+        {children}
       </div>
-    </div>
+      {pagination}
+    </PageContainer>
   );
 };
 

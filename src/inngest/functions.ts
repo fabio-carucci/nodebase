@@ -1,6 +1,7 @@
 import { NonRetriableError } from "inngest";
 import { getExecutor } from "@/features/executions/lib/executor-registry";
-import type { Prisma } from "@/generated/prisma/client";
+import { markRunCancelled } from "@/features/executions/server/mark-run-cancelled";
+import { Prisma } from "@/generated/prisma/client";
 import { ExecutionStatus, type NodeType } from "@/generated/prisma/enums";
 import prisma from "@/lib/database";
 import { inngest } from "./client";
@@ -25,7 +26,7 @@ export const executeWorkflow = inngest.createFunction(
       });
     },
   },
-  async ({ event, step }) => {
+  async ({ event, step, runId }) => {
     const workflowId = event.data.workflowId;
     const inngestEventId = event.id;
 
@@ -35,8 +36,18 @@ export const executeWorkflow = inngest.createFunction(
     await step.run("create-execution", () =>
       prisma.execution.upsert({
         where: { inngestEventId },
-        create: { workflowId, inngestEventId },
-        update: {},
+        create: { workflowId, inngestEventId, inngestRunId: runId },
+        // A rerun from the Inngest dashboard reuses the event id: start the
+        // record over instead of keeping the previous run's outcome.
+        update: {
+          inngestRunId: runId,
+          status: ExecutionStatus.RUNNING,
+          error: null,
+          errorStack: null,
+          output: Prisma.DbNull,
+          startedAt: new Date(),
+          completedAt: null,
+        },
       }),
     );
 
@@ -90,5 +101,17 @@ export const executeWorkflow = inngest.createFunction(
     );
 
     return { workflowId, result: context };
+  },
+);
+
+// Cancelling a run does not call onFailure, and the cancellation event only
+// carries the run id.
+export const markCancelledExecution = inngest.createFunction(
+  {
+    id: "mark-cancelled-execution",
+    triggers: { event: "inngest/function.cancelled" },
+  },
+  async ({ event }) => {
+    await markRunCancelled(event.data.run_id);
   },
 );
