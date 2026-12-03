@@ -124,4 +124,18 @@ describe("AI executor credentials", () => {
     expect(report.success).toHaveBeenCalled();
     expect(reported).not.toContain("sk-secret");
   });
+
+  it("falls back to the default model for an id that is no longer offered", async () => {
+    getCredentialValue.mockResolvedValue("sk-user");
+    const model = vi.fn(() => ({}));
+    createAnthropic.mockReturnValue(model);
+
+    const { result } = run({
+      credentialId: "c1",
+      model: "claude-3-7-sonnet-latest",
+    });
+    await result;
+
+    expect(model).toHaveBeenCalledWith("claude-haiku-5-5");
+  });
 });

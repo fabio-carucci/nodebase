@@ -6,7 +6,7 @@ import { useNodeStatus } from "../../hooks/use-node-status";
 import { BaseExecutionNode } from "../base-execution-node";
 import { fetchOpenaiRealtimeToken } from "./actions";
 import { OpenaiDialog, type OpenaiFormValues } from "./dialog";
-import { AVAILABLE_MODELS } from "./models";
+import { type AVAILABLE_MODELS, resolveModel } from "./models";
 
 type OpenaiNodeData = {
   variableName?: string;
@@ -41,7 +41,7 @@ export const OpenaiNode = memo((props: NodeProps<OpenaiNodeType>) => {
 
   const nodeData = props.data;
   const description = nodeData?.userPrompt
-    ? `${nodeData.model || AVAILABLE_MODELS[0]}: ${nodeData.userPrompt.slice(0, 50)}...`
+    ? `${resolveModel(nodeData.model)}: ${nodeData.userPrompt.slice(0, 50)}...`
     : "Not configured";
 
   return (

@@ -6,7 +6,7 @@ import { toNonRetriableIfFinal } from "@/features/executions/lib/ai-errors";
 import { aiTelemetry } from "@/features/executions/lib/ai-telemetry";
 import type { NodeExecutor } from "@/features/executions/types";
 import { CredentialType } from "@/generated/prisma/enums";
-import { AVAILABLE_MODELS } from "./models";
+import { type AVAILABLE_MODELS, resolveModel } from "./models";
 
 Handlebars.registerHelper("json", (context) => {
   const jsonString = JSON.stringify(context, null, 2);
@@ -65,7 +65,7 @@ export const geminiExecutor: NodeExecutor<GeminiData> = async ({
         const google = createGoogleGenerativeAI({ apiKey });
         try {
           const result = await generateText({
-            model: google(data.model || AVAILABLE_MODELS[0]),
+            model: google(resolveModel(data.model)),
             ...input,
             telemetry: aiTelemetry("gemini-node"),
           });

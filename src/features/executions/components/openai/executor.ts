@@ -6,7 +6,7 @@ import { toNonRetriableIfFinal } from "@/features/executions/lib/ai-errors";
 import { aiTelemetry } from "@/features/executions/lib/ai-telemetry";
 import type { NodeExecutor } from "@/features/executions/types";
 import { CredentialType } from "@/generated/prisma/enums";
-import { AVAILABLE_MODELS } from "./models";
+import { type AVAILABLE_MODELS, resolveModel } from "./models";
 
 Handlebars.registerHelper("json", (context) => {
   const jsonString = JSON.stringify(context, null, 2);
@@ -65,7 +65,7 @@ export const openaiExecutor: NodeExecutor<OpenaiData> = async ({
         const openai = createOpenAI({ apiKey });
         try {
           const result = await generateText({
-            model: openai(data.model || AVAILABLE_MODELS[0]),
+            model: openai(resolveModel(data.model)),
             ...input,
             telemetry: aiTelemetry("openai-node"),
           });
