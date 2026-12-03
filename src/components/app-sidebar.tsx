@@ -17,7 +17,6 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { DeleteAccountDialog } from "@/features/auth/components/delete-account-dialog";
 import { usePlan } from "@/features/plans/hooks/use-plan";
-import { useHasActiveSubscription } from "@/features/subscriptions/hooks/use-subscription";
 import { useUpgradeModal } from "@/hooks/use-upgrade-modal";
 import { authClient } from "@/lib/auth-client";
 import { ThemeToggle } from "./theme-toggle";
@@ -59,7 +58,6 @@ const menuItems = [
 export const AppSidebar = () => {
   const router = useRouter();
   const pathname = usePathname();
-  const { hasActiveSubscription, isLoading } = useHasActiveSubscription();
   const { data: plan } = usePlan();
   const { openModal, modal } = useUpgradeModal();
   const queryClient = useQueryClient();
@@ -117,7 +115,7 @@ export const AppSidebar = () => {
         )}
         <SidebarMenu>
           <ThemeToggle />
-          {!hasActiveSubscription && !isLoading && (
+          {plan && plan.plan !== "PRO" && (
             <SidebarMenuItem>
               <SidebarMenuButton
                 tooltip="Upgrade to Pro"
@@ -159,7 +157,7 @@ export const AppSidebar = () => {
                 authClient.signOut({
                   fetchOptions: {
                     onSuccess: () => {
-                      queryClient.removeQueries({ queryKey: ["subscription"] });
+                      queryClient.clear();
                       router.push("/login");
                     },
                   },
