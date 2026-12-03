@@ -2,7 +2,7 @@
 
 Workflow automation in the style of n8n: a trigger (manual, Google Form or Stripe) starts a chain of nodes (HTTP request, OpenAI, Anthropic, Gemini) drawn on a canvas, and each node lights up while the workflow runs. Visitors can try it as a guest; accounts are Free or Pro (Polar sandbox), and users bring their own AI keys.
 
-A Lab project by [Fabio Carucci](https://www.fabio-carucci.com/en).
+Try it at [nodebase.fabio-carucci.com](https://nodebase.fabio-carucci.com). A Lab project by [Fabio Carucci](https://www.fabio-carucci.com/en).
 
 ## Run it locally
 
