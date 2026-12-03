@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { startExecution } from "./start-execution";
+import { Prisma } from "@/generated/prisma/client";
+import { DuplicateRunError, startExecution } from "./start-execution";
 
 vi.mock("server-only", () => ({}));
 
@@ -31,10 +32,13 @@ vi.mock("@/features/plans/server/user-lock", () => ({
     }
   },
 }));
+// A rejected promise returned from vi.fn is reported by Vitest as an error.
+let createError: Error | undefined;
 const tx = {
   execution: {
     create: (args: unknown) => {
       calls.push("create");
+      if (createError) return Promise.reject(createError);
       created.push(args);
       return Promise.resolve({});
     },
@@ -77,6 +81,7 @@ describe("startExecution", () => {
     sendImpl = async () => ({ ids: ["e"] });
     lockAcquired = true;
     lockModes.length = 0;
+    createError = undefined;
   });
 
   it("locks, checks and records the run before sending it", async () => {
@@ -141,5 +146,28 @@ describe("startExecution", () => {
     expect(calls).not.toContain("assert");
     expect(created).toHaveLength(0);
     expect(sent).toHaveLength(0);
+  });
+
+  it("gives a redelivered event the same id and refuses the duplicate", async () => {
+    const first = await startExecution(user, {
+      via: "webhook",
+      workflowId: "w1",
+      eventKey: "evt_1",
+    });
+    expect(first).toMatch(/^w1-/);
+
+    createError = new Prisma.PrismaClientKnownRequestError("unique", {
+      code: "P2002",
+      clientVersion: "test",
+    });
+    const again = await startExecution(user, {
+      via: "webhook",
+      workflowId: "w1",
+      eventKey: "evt_1",
+    }).catch((e: unknown) => e);
+
+    expect(again).toBeInstanceOf(DuplicateRunError);
+    expect((again as DuplicateRunError).inngestEventId).toBe(first);
+    expect(sent).toHaveLength(1);
   });
 });

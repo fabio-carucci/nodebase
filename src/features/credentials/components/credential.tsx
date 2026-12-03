@@ -66,6 +66,11 @@ const credentialTypeOptions = [
     label: "Gemini",
     logo: "/logos/gemini.svg",
   },
+  {
+    value: CredentialType.STRIPE,
+    label: "Stripe webhook secret",
+    logo: "/logos/stripe.svg",
+  },
 ];
 
 interface CredentialFormProps {
@@ -105,6 +110,7 @@ export const CredentialForm = ({
       value: "",
     },
   });
+  const isStripe = form.watch("type") === CredentialType.STRIPE;
 
   const onSubmit = async (values: FormValues) => {
     if (isEdit && initialData?.id) {
@@ -193,14 +199,18 @@ export const CredentialForm = ({
                 name="value"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>API Key</FormLabel>
+                    <FormLabel>
+                      {isStripe ? "Signing secret" : "API Key"}
+                    </FormLabel>
                     <FormControl>
                       <Input
                         type="password"
                         placeholder={
                           isEdit
                             ? "Leave empty to keep the current key"
-                            : "sk-..."
+                            : isStripe
+                              ? "whsec_..."
+                              : "sk-..."
                         }
                         {...field}
                       />

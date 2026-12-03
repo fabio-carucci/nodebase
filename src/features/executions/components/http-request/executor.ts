@@ -1,7 +1,15 @@
 import Handlebars from "handlebars";
 import { NonRetriableError } from "inngest";
-import ky, { type Options as KyOptions } from "ky";
+import ky, { isResponseSizeError, type Options as KyOptions } from "ky";
+import {
+  HTTP_TIMEOUT_MS,
+  isBlockedAddressError,
+  isTimeoutError,
+  safeFetch,
+} from "@/features/executions/lib/safe-fetch";
 import type { NodeExecutor } from "@/features/executions/types";
+
+const MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
 
 Handlebars.registerHelper("json", (context) => {
   const jsonString = JSON.stringify(context, null, 2);
@@ -56,10 +64,23 @@ export const httpRequestExecutor: NodeExecutor<HttpRequestData> = async ({
           `HTTP Request Node: Failed to resolve endpoint template: ${error}`,
         );
       }
+      const protocol = URL.canParse(endpoint) ? new URL(endpoint).protocol : "";
+      if (protocol !== "http:" && protocol !== "https:") {
+        throw await report.fail(
+          "HTTP Request Node: only http and https URLs are allowed",
+        );
+      }
+
       const method = data.method;
 
       const options: KyOptions = {
         method,
+        fetch: safeFetch,
+        // safeFetch times out the whole request, body included.
+        timeout: false,
+        maxResponseSize: MAX_RESPONSE_BYTES,
+        // Inngest already retries the step.
+        retry: 0,
       };
 
       if (["POST", "PUT", "PATCH"].includes(method)) {
@@ -71,11 +92,32 @@ export const httpRequestExecutor: NodeExecutor<HttpRequestData> = async ({
         };
       }
 
-      const response = await ky(endpoint, options);
-      const contentType = response.headers.get("content-type");
-      const responseData = contentType?.includes("application/json")
-        ? await response.json()
-        : await response.text();
+      let response: Response;
+      let responseData: unknown;
+      try {
+        response = await ky(endpoint, options);
+        const contentType = response.headers.get("content-type");
+        responseData = contentType?.includes("application/json")
+          ? await response.json()
+          : await response.text();
+      } catch (error) {
+        if (isBlockedAddressError(error)) {
+          throw await report.fail(
+            "HTTP Request Node: requests to private or local addresses are not allowed",
+          );
+        }
+        if (isTimeoutError(error)) {
+          throw await report.fail(
+            `HTTP Request Node: the request timed out after ${HTTP_TIMEOUT_MS / 1000} seconds`,
+          );
+        }
+        if (isResponseSizeError(error)) {
+          throw await report.fail(
+            `HTTP Request Node: the response is larger than ${MAX_RESPONSE_BYTES / 1024 / 1024} MB`,
+          );
+        }
+        throw error;
+      }
 
       const responsePayload = {
         httpResponse: {

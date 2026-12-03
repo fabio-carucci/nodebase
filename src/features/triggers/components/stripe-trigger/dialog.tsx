@@ -1,6 +1,7 @@
 "use client";
 
 import { CopyIcon } from "lucide-react";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -13,14 +14,32 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useCredentialsByType } from "@/features/credentials/hooks/use-credentials";
+import { CredentialType } from "@/generated/prisma/enums";
 
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  credentialId?: string;
+  onCredentialChange: (credentialId: string) => void;
 }
 
-export const StripeDialog = ({ open, onOpenChange }: Props) => {
+export const StripeDialog = ({
+  open,
+  onOpenChange,
+  credentialId,
+  onCredentialChange,
+}: Props) => {
   const params = useParams();
+  const { data: credentials, isLoading: isLoadingCredentials } =
+    useCredentialsByType(CredentialType.STRIPE);
   const workflowId = params.workflowId as string;
 
   // Construct the webhook URL
@@ -52,6 +71,43 @@ export const StripeDialog = ({ open, onOpenChange }: Props) => {
         </DialogHeader>
         <div className="space-y-4">
           <div className="space-y-2">
+            <Label htmlFor="stripe-credential">Signing secret</Label>
+            <Select
+              value={credentialId ?? ""}
+              onValueChange={onCredentialChange}
+              disabled={isLoadingCredentials || !credentials?.length}
+            >
+              <SelectTrigger id="stripe-credential" className="w-full">
+                <SelectValue placeholder="Select a Stripe credential" />
+              </SelectTrigger>
+              <SelectContent>
+                {credentials?.map((credential) => (
+                  <SelectItem key={credential.id} value={credential.id}>
+                    {credential.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-sm text-muted-foreground">
+              Paste the endpoint&apos;s signing secret (whsec_…) as a Stripe
+              credential. Events without a valid signature are rejected.
+              {!isLoadingCredentials && !credentials?.length && (
+                <>
+                  {" "}
+                  <Link
+                    href="/credentials/new"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-primary underline"
+                  >
+                    Add one
+                  </Link>
+                </>
+              )}
+            </p>
+          </div>
+
+          <div className="space-y-2">
             <Label htmlFor="webhook-url">Webhook URL</Label>
             <div className="flex gap-2">
               <Input
@@ -81,8 +137,15 @@ export const StripeDialog = ({ open, onOpenChange }: Props) => {
               <li>
                 Select event to listen for (e.g. `payment_intent.created`)
               </li>
-              <li>Save and copy the signing secret</li>
+              <li>Save and copy the signing secret into a Stripe credential</li>
             </ol>
+            <p className="text-sm text-muted-foreground">
+              To try it locally, run{" "}
+              <code className="rounded bg-background px-1 py-0.5">
+                stripe listen --forward-to {webhookUrl}
+              </code>{" "}
+              and use the secret it prints.
+            </p>
           </div>
 
           <div className="rounded-lg bg-muted p-4 space-y-2">

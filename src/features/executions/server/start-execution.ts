@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { createId } from "@paralleldrive/cuid2";
 import { getPlan, type PlanUser } from "@/features/plans/server/get-plan";
 import { assertCanExecute } from "@/features/plans/server/usage";
@@ -6,9 +7,17 @@ import {
   LOCKED_TRANSACTION,
   lockUser,
 } from "@/features/plans/server/user-lock";
+import { Prisma } from "@/generated/prisma/client";
 import { ExecutionStatus, ExecutionTrigger } from "@/generated/prisma/enums";
 import { inngest } from "@/inngest/client";
 import prisma from "@/lib/database";
+
+export class DuplicateRunError extends Error {
+  constructor(readonly inngestEventId: string) {
+    super("This event already started a run");
+    this.name = "DuplicateRunError";
+  }
+}
 
 /**
  * The only way to start a workflow run. The limits are checked and the run is
@@ -17,13 +26,24 @@ import prisma from "@/lib/database";
  * Manual runs refuse at once while the lock is held; webhook runs wait for it,
  * since Google Forms does not retry. The global cap is counted without a lock
  * and can overshoot slightly under concurrency.
+ *
+ * `eventKey` identifies a webhook event its sender may deliver more than once
+ * (Stripe retries until it gets a 2xx): the run id derives from it, and the
+ * unique id makes a second delivery throw `DuplicateRunError` instead of
+ * starting another run.
  */
 export const startExecution = async (
   user: PlanUser,
-  { via, workflowId }: { via: "manual" | "webhook"; workflowId: string },
+  {
+    via,
+    workflowId,
+    eventKey,
+  }: { via: "manual" | "webhook"; workflowId: string; eventKey?: string },
   initialData?: Record<string, unknown>,
 ) => {
-  const inngestEventId = createId();
+  const inngestEventId = eventKey
+    ? `${workflowId}-${createHash("sha256").update(eventKey).digest("hex").slice(0, 32)}`
+    : createId();
   const trigger =
     via === "webhook" ? ExecutionTrigger.WEBHOOK : ExecutionTrigger.MANUAL;
 
@@ -32,9 +52,19 @@ export const startExecution = async (
   await prisma.$transaction(async (tx) => {
     await lockUser(tx, user.id, via === "webhook" ? "wait" : "try");
     await assertCanExecute(user, { via, workflowId }, tx, plan);
-    await tx.execution.create({
-      data: { workflowId, userId: user.id, inngestEventId, trigger },
-    });
+    await tx.execution
+      .create({
+        data: { workflowId, userId: user.id, inngestEventId, trigger },
+      })
+      .catch((error: unknown) => {
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === "P2002"
+        ) {
+          throw new DuplicateRunError(inngestEventId);
+        }
+        throw error;
+      });
   }, LOCKED_TRANSACTION);
 
   try {

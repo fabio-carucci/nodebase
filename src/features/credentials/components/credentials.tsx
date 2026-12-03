@@ -130,6 +130,7 @@ const credentialLogos: Record<CredentialType, string> = {
   OPENAI: "/logos/openai.svg",
   ANTHROPIC: "/logos/anthropic.svg",
   GEMINI: "/logos/gemini.svg",
+  STRIPE: "/logos/stripe.svg",
 };
 
 export const CredentialItem = ({

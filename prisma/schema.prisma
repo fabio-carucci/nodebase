@@ -77,6 +77,15 @@ model Verification {
   @@map("verification")
 }
 
+model RateLimit {
+  id          String @id
+  key         String @unique
+  count       Int
+  lastRequest BigInt
+
+  @@map("rateLimit")
+}
+
 model Credential {
   id        String   @id @default(cuid())
   name      String
@@ -95,6 +104,7 @@ enum CredentialType {
   OPENAI
   ANTHROPIC
   GEMINI
+  STRIPE
 }
 
 model Workflow {
@@ -108,6 +118,9 @@ model Workflow {
   executions  Execution[]
 
   isSample  Boolean  @default(false)
+
+  // Encrypted; sent by the Google Form script as X-Nodebase-Secret.
+  webhookSecret String?
 
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)

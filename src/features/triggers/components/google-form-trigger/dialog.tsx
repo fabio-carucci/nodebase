@@ -1,7 +1,8 @@
 "use client";
 
-import { CopyIcon } from "lucide-react";
+import { CopyIcon, RefreshCwIcon } from "lucide-react";
 import { useParams } from "next/navigation";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useWebhookSecret } from "@/features/workflows/hooks/use-workflows";
 import { generateGoogleFormScript } from "./utils";
 
 interface Props {
@@ -23,6 +25,17 @@ interface Props {
 export const GoogleFormDialog = ({ open, onOpenChange }: Props) => {
   const params = useParams();
   const workflowId = params.workflowId as string;
+  const webhookSecret = useWebhookSecret();
+  const [secret, setSecret] = useState<string>();
+  const loadSecret = webhookSecret.mutate;
+
+  useEffect(() => {
+    if (!open || secret) return;
+    loadSecret(
+      { id: workflowId },
+      { onSuccess: (data) => setSecret(data.secret) },
+    );
+  }, [open, secret, workflowId, loadSecret]);
 
   // Construct the webhook URL
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
@@ -88,8 +101,10 @@ export const GoogleFormDialog = ({ open, onOpenChange }: Props) => {
             <Button
               type="button"
               variant="outline"
+              disabled={!secret}
               onClick={async () => {
-                const script = generateGoogleFormScript(webhookUrl);
+                if (!secret) return;
+                const script = generateGoogleFormScript(webhookUrl, secret);
                 try {
                   await navigator.clipboard.writeText(script);
                   toast.success("Script copied to clipboard!");
@@ -102,7 +117,34 @@ export const GoogleFormDialog = ({ open, onOpenChange }: Props) => {
               Copy Google Apps Script
             </Button>
             <p className="text-xs text-muted-foreground">
-              This script includes your webhook URL and handles form submissions
+              The script carries this workflow's secret. Requests without it are
+              rejected.
+            </p>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={webhookSecret.isPending}
+              onClick={() =>
+                webhookSecret.mutate(
+                  { id: workflowId, rotate: true },
+                  {
+                    onSuccess: (data) => {
+                      setSecret(data.secret);
+                      toast.success(
+                        "New secret generated. Copy the script again.",
+                      );
+                    },
+                  },
+                )
+              }
+            >
+              <RefreshCwIcon className="size-4" />
+              Generate a new secret
+            </Button>
+            <p className="text-xs text-muted-foreground">
+              A new secret stops the script you installed before: copy the
+              script again after generating one.
             </p>
           </div>
 
