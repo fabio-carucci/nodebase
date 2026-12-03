@@ -95,6 +95,7 @@ enum CredentialType {
   OPENAI
   ANTHROPIC
   GEMINI
+  STRIPE
 }
 
 model Workflow {
