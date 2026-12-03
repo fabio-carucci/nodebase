@@ -4,7 +4,7 @@ Working rules for anyone changing this repository, human or AI agent. Keep this 
 
 ## Project
 
-Nodebase is a workflow automation app in the style of n8n: a trigger (manual, Google Form, Stripe) starts a chain of nodes (HTTP request, OpenAI, Anthropic, Gemini) drawn on a canvas, and each node lights up live while the workflow runs. It started from Code With Antonio's course and is being finished and extended as a Lab project for fabio-carucci.com.
+Nodebase is a workflow automation app in the style of n8n: a trigger (manual, Google Form, Stripe) starts a chain of nodes (HTTP request, OpenAI, Anthropic, Gemini) drawn on a canvas, and each node lights up live while the workflow runs. It started from Code With Antonio's course and is being finished and extended as a Lab project for fabio-carucci.com. Users bring their own AI keys, stored encrypted as credentials, and every run is recorded in Executions.
 
 ## Commands
 
@@ -19,6 +19,7 @@ Nodebase is a workflow automation app in the style of n8n: a trigger (manual, Go
 | `npm run lint`           | Biome lint and format check                                             |
 | `npm run format`         | Biome formatting                                                        |
 | `npm run build`          | Production build, including the TypeScript check                        |
+| `npm test`               | Vitest unit tests                                                       |
 
 Workflows only run with the Inngest Dev Server up. ngrok is needed only to receive Google Form and Stripe webhooks locally.
 
@@ -29,7 +30,7 @@ Workflows only run with the Inngest Dev Server up. ngrok is needed only to recei
 | App              | Next.js 16 App Router, React 19, TypeScript strict                                                                     |
 | API              | tRPC 11 with TanStack Query and superjson                                                                              |
 | Database         | PostgreSQL on Neon, Prisma 7 with the `pg` adapter                                                                     |
-| Auth and billing | Better Auth (email and password) with the Polar plugin, Polar in sandbox                                               |
+| Auth and billing | Better Auth (email and password, GitHub, Google) with the Polar plugin, Polar in sandbox                               |
 | Workflow runs    | Inngest 4: one function executes the nodes in topological order and publishes each node's status over Inngest realtime |
 | AI               | AI SDK 7 with the OpenAI, Anthropic and Google providers                                                               |
 | Editor           | React Flow (`@xyflow/react`), Jotai for editor state                                                                   |
@@ -57,6 +58,9 @@ src/
 - Pages prefetch on the server and render through `HydrateClient` with Suspense and an error boundary; lists use `src/components/entity-components.tsx`.
 - A node lives in its own folder under `src/features/executions/components/` or `src/features/triggers/components/`, with `node.tsx`, `dialog.tsx`, `executor.ts` and `actions.ts`. Adding one also means a `NodeType` value and migration, a channel in `src/inngest/channels/` made with `createNodeStatusChannel`, and an entry in `executor-registry.ts`, `src/config/node-components.ts` and `src/components/node-selector.tsx`.
 - Realtime channels are per user (`user:<id>:<node>`). Subscription tokens come only from `createNodeStatusToken`, which reads the session. Executors publish with `inngest.realtime.publish`: `step.realtime.publish` would add a step per status change.
+- AI executors get keys only through `getCredentialValue`, which checks the owner and the provider type, and only inside `step.ai.wrap`. They never read provider keys from the environment: the AI SDK providers fall back to `OPENAI_API_KEY` and friends when given no key, so a node without a credential must fail before a provider is created.
+- Credential values are encrypted with `src/lib/encryption.ts` (`ENCRYPTION_KEY`, 32 bytes base64) and never returned to the client: credential queries omit `value`.
+- The `execute-workflow` function records each run in `Execution`: created at start, completed at the end, marked failed by `onFailure`.
 - Never import a value from a `"use client"` file into server code: on the server it is a client reference, not the value. Shared constants go in their own module, as `models.ts` does for the AI model lists.
 
 ## Comments
