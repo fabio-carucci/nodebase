@@ -1,5 +1,8 @@
+import { WEBHOOK_SECRET_HEADER } from "../../constants";
+
 export const generateGoogleFormScript = (
   webhookUrl: string,
+  secret: string,
 ) => `function onFormSubmit(e) {
   var formResponse = e.response;
   var itemResponses = formResponse.getItemResponses();
@@ -25,6 +28,7 @@ export const generateGoogleFormScript = (
   var options = {
     'method': 'post',
     'contentType': 'application/json',
+    'headers': { '${WEBHOOK_SECRET_HEADER}': '${secret}' },
     'payload': JSON.stringify(payload)
   };
 

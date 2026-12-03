@@ -1,3 +1,4 @@
+import { TRPCError } from "@trpc/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
@@ -122,6 +123,8 @@ const fake = {
 };
 vi.mock("@/lib/database", () => ({ default: fake }));
 
+process.env.ENCRYPTION_KEY = Buffer.alloc(32, 1).toString("base64");
+
 const { appRouter } = await import("./_app");
 const caller = appRouter.createCaller({});
 const snapshot = () => JSON.stringify(db);
@@ -144,6 +147,14 @@ describe("routers only reach the caller's data", () => {
     ],
     ["workflows.remove", () => caller.workflows.remove({ id: "w2" })],
     ["workflows.execute", () => caller.workflows.execute({ id: "w2" })],
+    [
+      "workflows.webhookSecret",
+      () => caller.workflows.webhookSecret({ id: "w2", rotate: true }),
+    ],
+    [
+      "workflows.webhookSecret (first read)",
+      () => caller.workflows.webhookSecret({ id: "w2" }),
+    ],
     ["credentials.getOne", () => caller.credentials.getOne({ id: "c2" })],
     [
       "credentials.update",
@@ -161,7 +172,11 @@ describe("routers only reach the caller's data", () => {
 
   it.each(refusals)("%s refuses another user's record", async (_, call) => {
     const before = snapshot();
-    await expect(call()).rejects.toThrow();
+    const error = await call().catch((e: unknown) => e);
+    // The refusal must come from the ownership filter, not from anything else
+    // that happens to throw first.
+    expect(error).toBeInstanceOf(TRPCError);
+    expect((error as TRPCError).message).toBe("No record was found");
     expect(snapshot()).toBe(before);
     expect(startExecution).not.toHaveBeenCalled();
   });

@@ -16,18 +16,19 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const body = await request.json();
+    return await startWebhookRun(workflowId, async () => {
+      const body = await request.json();
 
-    const stripeData = {
-      // Event Metadata
-      eventId: body.id,
-      eventType: body.type,
-      timestamp: body.created,
-      livemode: body.livemode,
-      raw: body?.data.object,
-    };
-
-    return await startWebhookRun(workflowId, { stripe: stripeData });
+      return {
+        stripe: {
+          eventId: body.id,
+          eventType: body.type,
+          timestamp: body.created,
+          livemode: body.livemode,
+          raw: body?.data.object,
+        },
+      };
+    });
   } catch (error) {
     console.error("Stripe Webhook error:", error);
     return NextResponse.json(

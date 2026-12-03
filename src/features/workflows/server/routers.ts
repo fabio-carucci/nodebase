@@ -9,8 +9,10 @@ import {
   LOCKED_TRANSACTION,
   lockUser,
 } from "@/features/plans/server/user-lock";
+import { generateWebhookSecret } from "@/features/triggers/server/webhook-secret";
 import { NodeType } from "@/generated/prisma/enums";
 import prisma from "@/lib/database";
+import { decrypt, encrypt } from "@/lib/encryption";
 import { createTRPCRouter, protectedProcedure } from "@/trpc/init";
 
 export const workflowsRouter = createTRPCRouter({
@@ -18,6 +20,7 @@ export const workflowsRouter = createTRPCRouter({
     .input(z.object({ id: z.string() }))
     .mutation(async ({ input, ctx }) => {
       const workflow = await prisma.workflow.findUniqueOrThrow({
+        omit: { webhookSecret: true },
         where: {
           id: input.id,
           userId: ctx.auth.user.id,
@@ -41,6 +44,7 @@ export const workflowsRouter = createTRPCRouter({
       await assertCanCreateWorkflow(user, tx, plan);
 
       return tx.workflow.create({
+        omit: { webhookSecret: true },
         data: {
           name: generateSlug(3),
           userId: ctx.auth.user.id,
@@ -62,6 +66,7 @@ export const workflowsRouter = createTRPCRouter({
     .input(z.object({ id: z.string() }))
     .mutation(({ input, ctx }) => {
       return prisma.workflow.delete({
+        omit: { webhookSecret: true },
         where: {
           id: input.id,
           userId: ctx.auth.user.id,
@@ -93,6 +98,7 @@ export const workflowsRouter = createTRPCRouter({
     .mutation(async ({ input, ctx }) => {
       const { id, nodes, edges } = input;
       const workflow = await prisma.workflow.findUniqueOrThrow({
+        omit: { webhookSecret: true },
         where: {
           id,
           userId: ctx.auth.user.id,
@@ -160,10 +166,39 @@ export const workflowsRouter = createTRPCRouter({
         return workflow;
       });
     }),
+  /** The secret the Google Form script sends; created on first use. */
+  webhookSecret: protectedProcedure
+    .input(z.object({ id: z.string(), rotate: z.boolean().optional() }))
+    .mutation(async ({ input, ctx }) => {
+      const where = { id: input.id, userId: ctx.auth.user.id };
+      const fresh = encrypt(generateWebhookSecret());
+
+      if (input.rotate) {
+        await prisma.workflow.update({
+          where,
+          data: { webhookSecret: fresh },
+          select: { id: true },
+        });
+      } else {
+        // Only fills an empty slot: two dialogs opening at once must not
+        // each install a different secret.
+        await prisma.workflow.updateMany({
+          where: { ...where, webhookSecret: null },
+          data: { webhookSecret: fresh },
+        });
+      }
+
+      const { webhookSecret } = await prisma.workflow.findUniqueOrThrow({
+        where,
+        select: { webhookSecret: true },
+      });
+      return { secret: decrypt(webhookSecret as string) };
+    }),
   updateName: protectedProcedure
     .input(z.object({ id: z.string(), name: z.string().min(1) }))
     .mutation(({ input, ctx }) => {
       return prisma.workflow.update({
+        omit: { webhookSecret: true },
         where: {
           id: input.id,
           userId: ctx.auth.user.id,
@@ -177,6 +212,7 @@ export const workflowsRouter = createTRPCRouter({
     .input(z.object({ id: z.string() }))
     .query(async ({ input, ctx }) => {
       const workflow = await prisma.workflow.findUniqueOrThrow({
+        omit: { webhookSecret: true },
         where: {
           id: input.id,
           userId: ctx.auth.user.id,
@@ -228,6 +264,7 @@ export const workflowsRouter = createTRPCRouter({
 
       const [items, totalCount] = await Promise.all([
         prisma.workflow.findMany({
+          omit: { webhookSecret: true },
           skip: (page - 1) * pageSize,
           take: pageSize,
           where: {

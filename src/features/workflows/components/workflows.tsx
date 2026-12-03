@@ -152,7 +152,11 @@ export const WorkflowsEmpty = () => {
   );
 };
 
-export const WorkflowItem = ({ data }: { data: Workflow }) => {
+export const WorkflowItem = ({
+  data,
+}: {
+  data: Omit<Workflow, "webhookSecret">;
+}) => {
   const removeWorkflow = useRemoveWorkflow();
 
   const handleRemove = () => {

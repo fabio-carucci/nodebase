@@ -129,3 +129,15 @@ export const useExecuteWorkflow = () => {
     }),
   );
 };
+
+export const useWebhookSecret = () => {
+  const trpc = useTRPC();
+
+  return useMutation(
+    trpc.workflows.webhookSecret.mutationOptions({
+      onError: (error) => {
+        toast.error(`Failed to load the webhook secret: ${error.message}`);
+      },
+    }),
+  );
+};

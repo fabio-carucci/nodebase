@@ -109,6 +109,9 @@ model Workflow {
 
   isSample  Boolean  @default(false)
 
+  // Encrypted; sent by the Google Form script as X-Nodebase-Secret.
+  webhookSecret String?
+
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
