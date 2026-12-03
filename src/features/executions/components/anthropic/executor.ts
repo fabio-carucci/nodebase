@@ -4,6 +4,7 @@ import Handlebars from "handlebars";
 import { NonRetriableError } from "inngest";
 import { getCredentialValue } from "@/features/credentials/server/get-credential-value";
 import { toNonRetriableIfFinal } from "@/features/executions/lib/ai-errors";
+import { aiTelemetry } from "@/features/executions/lib/ai-telemetry";
 import type { NodeExecutor } from "@/features/executions/types";
 import { CredentialType } from "@/generated/prisma/enums";
 import { anthropicChannel } from "@/inngest/channels/anthropic";
@@ -85,11 +86,7 @@ export const anthropicExecutor: NodeExecutor<AnthropicData> = async ({
           const result = await generateText({
             model: anthropic(data.model || AVAILABLE_MODELS[0]),
             ...input,
-            telemetry: {
-              isEnabled: true,
-              recordInputs: true,
-              recordOutputs: true,
-            },
+            telemetry: aiTelemetry("anthropic-node"),
           });
           return { text: result.text };
         } catch (error) {

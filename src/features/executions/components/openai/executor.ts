@@ -4,6 +4,7 @@ import Handlebars from "handlebars";
 import { NonRetriableError } from "inngest";
 import { getCredentialValue } from "@/features/credentials/server/get-credential-value";
 import { toNonRetriableIfFinal } from "@/features/executions/lib/ai-errors";
+import { aiTelemetry } from "@/features/executions/lib/ai-telemetry";
 import type { NodeExecutor } from "@/features/executions/types";
 import { CredentialType } from "@/generated/prisma/enums";
 import { openaiChannel } from "@/inngest/channels/openai";
@@ -85,11 +86,7 @@ export const openaiExecutor: NodeExecutor<OpenaiData> = async ({
           const result = await generateText({
             model: openai(data.model || AVAILABLE_MODELS[0]),
             ...input,
-            telemetry: {
-              isEnabled: true,
-              recordInputs: true,
-              recordOutputs: true,
-            },
+            telemetry: aiTelemetry("openai-node"),
           });
           return { text: result.text };
         } catch (error) {
