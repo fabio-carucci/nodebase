@@ -46,8 +46,10 @@ export const auth = betterAuth({
       "/sign-in/anonymous": { window: 3600, max: 10 },
     },
   },
-  // The client IP comes from x-forwarded-for, which Vercel sets itself and
-  // overwrites; another host may need a different header here.
+  // The client IP comes from x-forwarded-for, which Vercel sets itself to a
+  // single address, overwriting what the client sent. Better Auth ignores a
+  // header listing several addresses, and then every client shares one
+  // bucket: behind a proxy that appends to the header, set trustedProxies.
   advanced: { ipAddress: { ipAddressHeaders: ["x-forwarded-for"] } },
   databaseHooks: {
     user: {

@@ -6,7 +6,7 @@ A Lab project by [Fabio Carucci](https://www.fabio-carucci.com/en).
 
 ## Run it locally
 
-You need Node 24, a PostgreSQL database ([Neon](https://neon.tech) works) and a [Polar](https://polar.sh) sandbox organization.
+You need Node 22 or later (production runs on 24), a PostgreSQL database ([Neon](https://neon.tech) works) and a [Polar](https://polar.sh) sandbox organization.
 
 1. `npm install`
 2. Create `.env` with the variables below.
@@ -20,21 +20,21 @@ The other commands are listed in [AGENTS.md](AGENTS.md#commands).
 
 ## Environment variables
 
-| Variable | Required | Used for |
-| --- | --- | --- |
-| `DATABASE_URL` | yes | PostgreSQL connection string |
-| `BETTER_AUTH_SECRET` | yes | Signs sessions; generate one with `openssl rand -base64 32` |
-| `BETTER_AUTH_URL` | yes | The app's own URL, e.g. `http://localhost:3000` |
-| `NEXT_PUBLIC_APP_URL` | yes | The same URL, for the browser and the webhook URLs shown in the editor |
-| `ENCRYPTION_KEY` | yes | Encrypts credentials and webhook secrets: 32 bytes, `openssl rand -base64 32` |
-| `POLAR_ACCESS_TOKEN` | yes | Polar sandbox token for checkout and the billing portal |
-| `POLAR_SUCCESS_URL` | yes | Where Polar sends the user after checkout |
-| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | no | GitHub sign-in; set both or neither |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | no | Google sign-in; set both or neither |
-| `NGROK_URL` | no | The reserved ngrok domain used by `dev:all` |
-| `SENTRY_AUTH_TOKEN` | no | Uploads source maps to Sentry during a production build |
-| `EXECUTIONS_DISABLED` | no | `true` refuses every new run |
-| `AUTH_RATE_LIMIT` | no | `on` enables the sign-in and guest rate limits outside production |
+| Variable                                   | Required | Used for                                                                      |
+| ------------------------------------------ | -------- | ----------------------------------------------------------------------------- |
+| `DATABASE_URL`                             | yes      | PostgreSQL connection string                                                  |
+| `BETTER_AUTH_SECRET`                       | yes      | Signs sessions; generate one with `openssl rand -base64 32`                   |
+| `BETTER_AUTH_URL`                          | yes      | The app's own URL, e.g. `http://localhost:3000`                               |
+| `NEXT_PUBLIC_APP_URL`                      | yes      | The same URL, for the browser and the webhook URLs shown in the editor        |
+| `ENCRYPTION_KEY`                           | yes      | Encrypts credentials and webhook secrets: 32 bytes, `openssl rand -base64 32` |
+| `POLAR_ACCESS_TOKEN`                       | yes      | Polar sandbox token for checkout and the billing portal                       |
+| `POLAR_SUCCESS_URL`                        | yes      | Where Polar sends the user after checkout                                     |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | no       | GitHub sign-in; set both or neither                                           |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | no       | Google sign-in; set both or neither                                           |
+| `NGROK_URL`                                | no       | The reserved ngrok domain used by `dev:all`                                   |
+| `SENTRY_AUTH_TOKEN`                        | no       | Uploads source maps to Sentry during a production build                       |
+| `EXECUTIONS_DISABLED`                      | no       | `true` refuses every new run                                                  |
+| `AUTH_RATE_LIMIT`                          | no       | `on` enables the sign-in and guest rate limits outside production             |
 
 Nodebase never reads AI provider keys from the environment: users add their own as credentials.
 
