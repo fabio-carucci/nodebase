@@ -1,5 +1,6 @@
 import { NonRetriableError } from "inngest";
 import { getExecutor } from "@/features/executions/lib/executor-registry";
+import { markRunCancelled } from "@/features/executions/server/mark-run-cancelled";
 import { Prisma } from "@/generated/prisma/client";
 import { ExecutionStatus, type NodeType } from "@/generated/prisma/enums";
 import prisma from "@/lib/database";
@@ -111,16 +112,6 @@ export const markCancelledExecution = inngest.createFunction(
     triggers: { event: "inngest/function.cancelled" },
   },
   async ({ event }) => {
-    await prisma.execution.updateMany({
-      where: {
-        inngestRunId: event.data.run_id,
-        status: ExecutionStatus.RUNNING,
-      },
-      data: {
-        status: ExecutionStatus.FAILED,
-        error: "Run cancelled",
-        completedAt: new Date(),
-      },
-    });
+    await markRunCancelled(event.data.run_id);
   },
 );
