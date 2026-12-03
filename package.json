@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "vercel-build": "prisma generate && prisma migrate deploy && next build",
     "start": "next start",
     "lint": "biome check",
     "ngrok:dev": "dotenv -- ngrok http --url=$NGROK_URL 3000",
@@ -112,6 +113,6 @@
     "vitest": "^5.1.2"
   },
   "engines": {
-    "node": ">=22"
+    "node": "24.x"
   }
 }

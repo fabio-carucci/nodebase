@@ -6,7 +6,10 @@ export default defineConfig({
   migrations: {
     path: "prisma/migrations",
   },
+  // Prisma commands only (migrate, generate): the app connects through the
+  // adapter with DATABASE_URL. Migrations need Neon's direct host, since a
+  // failed run through the pooler can leave Prisma's advisory lock held.
   datasource: {
-    url: env("DATABASE_URL"),
+    url: env("DIRECT_URL"),
   },
 });
