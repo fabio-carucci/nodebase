@@ -1,13 +1,15 @@
 import Handlebars from "handlebars";
 import { NonRetriableError } from "inngest";
-import ky, { isTimeoutError, type Options as KyOptions } from "ky";
+import ky, { isResponseSizeError, type Options as KyOptions } from "ky";
 import {
+  HTTP_TIMEOUT_MS,
   isBlockedAddressError,
+  isTimeoutError,
   safeFetch,
 } from "@/features/executions/lib/safe-fetch";
 import type { NodeExecutor } from "@/features/executions/types";
 
-const TIMEOUT_MS = 15_000;
+const MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
 
 Handlebars.registerHelper("json", (context) => {
   const jsonString = JSON.stringify(context, null, 2);
@@ -74,7 +76,9 @@ export const httpRequestExecutor: NodeExecutor<HttpRequestData> = async ({
       const options: KyOptions = {
         method,
         fetch: safeFetch,
-        timeout: TIMEOUT_MS,
+        // safeFetch times out the whole request, body included.
+        timeout: false,
+        maxResponseSize: MAX_RESPONSE_BYTES,
         // Inngest already retries the step.
         retry: 0,
       };
@@ -89,8 +93,13 @@ export const httpRequestExecutor: NodeExecutor<HttpRequestData> = async ({
       }
 
       let response: Response;
+      let responseData: unknown;
       try {
         response = await ky(endpoint, options);
+        const contentType = response.headers.get("content-type");
+        responseData = contentType?.includes("application/json")
+          ? await response.json()
+          : await response.text();
       } catch (error) {
         if (isBlockedAddressError(error)) {
           throw await report.fail(
@@ -99,15 +108,16 @@ export const httpRequestExecutor: NodeExecutor<HttpRequestData> = async ({
         }
         if (isTimeoutError(error)) {
           throw await report.fail(
-            `HTTP Request Node: the request timed out after ${TIMEOUT_MS / 1000} seconds`,
+            `HTTP Request Node: the request timed out after ${HTTP_TIMEOUT_MS / 1000} seconds`,
+          );
+        }
+        if (isResponseSizeError(error)) {
+          throw await report.fail(
+            `HTTP Request Node: the response is larger than ${MAX_RESPONSE_BYTES / 1024 / 1024} MB`,
           );
         }
         throw error;
       }
-      const contentType = response.headers.get("content-type");
-      const responseData = contentType?.includes("application/json")
-        ? await response.json()
-        : await response.text();
 
       const responsePayload = {
         httpResponse: {

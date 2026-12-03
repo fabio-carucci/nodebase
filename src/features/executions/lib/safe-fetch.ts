@@ -10,13 +10,21 @@ export class BlockedAddressError extends Error {
   }
 }
 
-/** fetch wraps connection errors, so the blocked address sits in the cause chain. */
-export const isBlockedAddressError = (error: unknown): boolean => {
+export const HTTP_TIMEOUT_MS = 15_000;
+
+const inCauseChain = (error: unknown, test: (e: Error) => boolean) => {
   for (let e = error; e instanceof Error; e = e.cause) {
-    if (e instanceof BlockedAddressError) return true;
+    if (test(e)) return true;
   }
   return false;
 };
+
+/** fetch wraps connection errors, so the blocked address sits in the cause chain. */
+export const isBlockedAddressError = (error: unknown) =>
+  inCauseChain(error, (e) => e instanceof BlockedAddressError);
+
+export const isTimeoutError = (error: unknown) =>
+  inCauseChain(error, (e) => e.name === "TimeoutError");
 
 /**
  * A fetch that never connects to a blocked address. The check runs on every
@@ -25,6 +33,7 @@ export const isBlockedAddressError = (error: unknown): boolean => {
  */
 export const createSafeFetch = (
   isBlocked: (ip: string) => boolean = isBlockedAddress,
+  { timeoutMs = HTTP_TIMEOUT_MS }: { timeoutMs?: number } = {},
 ): typeof fetch => {
   const lookup: LookupFunction = (hostname, options, callback) => {
     dnsLookup(hostname, options, (error, address, family) => {
@@ -59,12 +68,22 @@ export const createSafeFetch = (
     const response = await undiciFetch(request.url, {
       method: request.method,
       headers: request.headers,
-      body: request.body,
+      // Buffered, not streamed: a stream has no length and cannot be sent
+      // again, so 307/308 redirects would fail and Content-Length be missing.
+      body: request.body ? await request.arrayBuffer() : undefined,
       redirect: request.redirect,
-      signal: request.signal,
-      duplex: "half",
+      // Covers reading the body too: a server that sends headers and then
+      // drips bytes would otherwise hold the run until the function dies.
+      signal: AbortSignal.any([request.signal, AbortSignal.timeout(timeoutMs)]),
       dispatcher,
     });
+    // The global Response accepts only 200–599; undici passes any 3 digits.
+    if (response.status < 200 || response.status > 599) {
+      await response.body?.cancel();
+      throw new Error(
+        `The server answered with HTTP status ${response.status}, which is not supported`,
+      );
+    }
     return new Response(response.body as BodyInit | null, {
       status: response.status,
       statusText: response.statusText,
