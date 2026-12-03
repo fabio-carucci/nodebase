@@ -21,7 +21,12 @@ vi.mock("@/features/credentials/server/get-credential-value", () => ({
 }));
 
 const run = (data: Record<string, unknown>) => {
-  const publish = vi.fn();
+  const report = {
+    loading: vi.fn(),
+    success: vi.fn(),
+    error: vi.fn(),
+    fail: vi.fn(async (message: string) => new NonRetriableError(message)),
+  };
   const step = {
     ai: {
       wrap: (_id: string, fn: (input: unknown) => unknown, input: unknown) =>
@@ -34,10 +39,10 @@ const run = (data: Record<string, unknown>) => {
     userId: "u1",
     context: {},
     step,
-    publish,
+    report,
   } as unknown as NodeExecutorParams;
 
-  return { publish, result: anthropicExecutor(params) };
+  return { report, result: anthropicExecutor(params) };
 };
 
 describe("AI executor credentials", () => {
@@ -51,11 +56,13 @@ describe("AI executor credentials", () => {
   });
 
   it("fails before creating the provider without a credential", async () => {
-    const { publish, result } = run({});
+    const { report, result } = run({});
 
     await expect(result).rejects.toThrow(/credential/i);
     expect(createAnthropic).not.toHaveBeenCalled();
-    expect(publish.mock.calls.at(-1)?.[1]).toMatchObject({ status: "error" });
+    expect(report.fail).toHaveBeenCalledWith(
+      expect.stringMatching(/credential/i),
+    );
   });
 
   it("uses only the user's key", async () => {
@@ -101,5 +108,34 @@ describe("AI executor credentials", () => {
     const { result } = run({ credentialId: "c1" });
 
     await expect(result).rejects.not.toBeInstanceOf(NonRetriableError);
+  });
+
+  it("never hands the api key to the reporter", async () => {
+    getCredentialValue.mockResolvedValue("sk-secret");
+
+    const { report, result } = run({ credentialId: "c1" });
+    await result;
+
+    const reported = JSON.stringify([
+      report.loading.mock.calls,
+      report.success.mock.calls,
+      report.error.mock.calls,
+    ]);
+    expect(report.success).toHaveBeenCalled();
+    expect(reported).not.toContain("sk-secret");
+  });
+
+  it("falls back to the default model for an id that is no longer offered", async () => {
+    getCredentialValue.mockResolvedValue("sk-user");
+    const model = vi.fn(() => ({}));
+    createAnthropic.mockReturnValue(model);
+
+    const { result } = run({
+      credentialId: "c1",
+      model: "claude-3-7-sonnet-latest",
+    });
+    await result;
+
+    expect(model).toHaveBeenCalledWith("claude-haiku-5-5");
   });
 });

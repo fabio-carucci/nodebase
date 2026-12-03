@@ -18,6 +18,8 @@ interface BaseExecutionNodeProps extends NodeProps {
   description?: string;
   children?: ReactNode;
   status?: NodeStatus;
+  /** Shown in a tooltip while the node is in the error state. */
+  errorMessage?: string;
   onSettings?: () => void;
   onDoubleClick?: () => void;
 }
@@ -30,6 +32,7 @@ export const BaseExecutionNode = memo(
     description,
     children,
     status,
+    errorMessage,
     onSettings,
     onDoubleClick,
   }: BaseExecutionNodeProps) => {
@@ -50,7 +53,11 @@ export const BaseExecutionNode = memo(
         onSettings={onSettings}
       >
         <NodeStatusIndicator status={status} variant="border">
-          <BaseNode onDoubleClick={onDoubleClick} status={status}>
+          <BaseNode
+            onDoubleClick={onDoubleClick}
+            status={status}
+            errorMessage={errorMessage}
+          >
             <BaseNodeContent>
               {typeof Icon === "string" ? (
                 <Image

@@ -1,14 +1,12 @@
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { generateText } from "ai";
 import Handlebars from "handlebars";
-import { NonRetriableError } from "inngest";
 import { getCredentialValue } from "@/features/credentials/server/get-credential-value";
 import { toNonRetriableIfFinal } from "@/features/executions/lib/ai-errors";
 import { aiTelemetry } from "@/features/executions/lib/ai-telemetry";
 import type { NodeExecutor } from "@/features/executions/types";
 import { CredentialType } from "@/generated/prisma/enums";
-import { geminiChannel } from "@/inngest/channels/gemini";
-import { AVAILABLE_MODELS } from "./models";
+import { type AVAILABLE_MODELS, resolveModel } from "./models";
 
 Handlebars.registerHelper("json", (context) => {
   const jsonString = JSON.stringify(context, null, 2);
@@ -27,39 +25,26 @@ type GeminiData = {
 
 export const geminiExecutor: NodeExecutor<GeminiData> = async ({
   data,
-  nodeId,
   userId,
   context,
   step,
-  publish,
+  report,
 }) => {
   if (!data.variableName) {
-    await publish(geminiChannel({ userId }).status, {
-      nodeId,
-      status: "error",
-    });
-    throw new NonRetriableError("Gemini Node: Variable name is missing");
+    throw await report.fail("Gemini Node: Variable name is missing");
   }
 
   if (!data.userPrompt) {
-    await publish(geminiChannel({ userId }).status, {
-      nodeId,
-      status: "error",
-    });
-    throw new NonRetriableError("Gemini Node: User prompt is missing");
+    throw await report.fail("Gemini Node: User prompt is missing");
   }
 
   if (!data.credentialId) {
-    await publish(geminiChannel({ userId }).status, {
-      nodeId,
-      status: "error",
-    });
-    throw new NonRetriableError(
+    throw await report.fail(
       "Gemini Node: select a credential to run this node",
     );
   }
 
-  const { credentialId } = data;
+  const { credentialId, variableName } = data;
 
   const systemPrompt = data.systemPrompt
     ? Handlebars.compile(data.systemPrompt)(context)
@@ -71,10 +56,7 @@ export const geminiExecutor: NodeExecutor<GeminiData> = async ({
     const { text } = await step.ai.wrap(
       "gemini-generate-text",
       async (input: { instructions: string; prompt: string }) => {
-        await publish(geminiChannel({ userId }).status, {
-          nodeId,
-          status: "loading",
-        });
+        await report.loading(context);
         const apiKey = await getCredentialValue({
           credentialId,
           userId,
@@ -83,14 +65,11 @@ export const geminiExecutor: NodeExecutor<GeminiData> = async ({
         const google = createGoogleGenerativeAI({ apiKey });
         try {
           const result = await generateText({
-            model: google(data.model || AVAILABLE_MODELS[0]),
+            model: google(resolveModel(data.model)),
             ...input,
             telemetry: aiTelemetry("gemini-node"),
           });
-          await publish(geminiChannel({ userId }).status, {
-            nodeId,
-            status: "success",
-          });
+          await report.success({ [variableName]: { text: result.text } });
           return { text: result.text };
         } catch (error) {
           throw toNonRetriableIfFinal(error);
@@ -101,13 +80,10 @@ export const geminiExecutor: NodeExecutor<GeminiData> = async ({
 
     return {
       ...context,
-      [data.variableName]: { text },
+      [variableName]: { text },
     };
   } catch (error) {
-    await publish(geminiChannel({ userId }).status, {
-      nodeId,
-      status: "error",
-    });
+    await report.error(error);
     throw error;
   }
 };

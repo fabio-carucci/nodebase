@@ -1,14 +1,26 @@
 import { CheckCircle2Icon, Loader2Icon, XCircleIcon } from "lucide-react";
 import type { ComponentProps, HTMLAttributes } from "react";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import type { NodeStatus } from "./node-status-indicator";
 
 interface BaseNodeProps extends HTMLAttributes<HTMLDivElement> {
   status?: NodeStatus;
+  /** Shown in a tooltip while the node is in the error state. */
+  errorMessage?: string;
 }
 
-export function BaseNode({ className, status, ...props }: BaseNodeProps) {
-  return (
+export function BaseNode({
+  className,
+  status,
+  errorMessage,
+  ...props
+}: BaseNodeProps) {
+  const node = (
     <div
       className={cn(
         "bg-card text-card-foreground relative rounded-sm border border-muted-foreground hover:bg-accent",
@@ -27,6 +39,15 @@ export function BaseNode({ className, status, ...props }: BaseNodeProps) {
         <Loader2Icon className="absolute -right-0.5 -bottom-0.5 size-2 text-blue-700 stroke-3 animate-spin" />
       )}
     </div>
+  );
+
+  if (status !== "error" || !errorMessage) return node;
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{node}</TooltipTrigger>
+      <TooltipContent className="max-w-64">{errorMessage}</TooltipContent>
+    </Tooltip>
   );
 }
 

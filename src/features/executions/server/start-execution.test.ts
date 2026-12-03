@@ -1,0 +1,134 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { startExecution } from "./start-execution";
+
+vi.mock("server-only", () => ({}));
+
+const calls: string[] = [];
+const assertCanExecute = vi.fn();
+vi.mock("@/features/plans/server/get-plan", () => ({
+  getPlan: async () => {
+    calls.push("plan");
+    return "FREE";
+  },
+}));
+vi.mock("@/features/plans/server/usage", () => ({
+  assertCanExecute: (...args: unknown[]) => {
+    calls.push("assert");
+    return assertCanExecute(...args);
+  },
+}));
+
+let lockAcquired = true;
+const tx = {
+  $queryRaw: (..._args: unknown[]) => {
+    calls.push("lock");
+    return Promise.resolve([{ locked: lockAcquired }]);
+  },
+  execution: {
+    create: (args: unknown) => {
+      calls.push("create");
+      created.push(args);
+      return Promise.resolve({});
+    },
+  },
+};
+const created: unknown[] = [];
+const updated: unknown[] = [];
+vi.mock("@/lib/database", () => ({
+  default: {
+    $transaction: (fn: (t: typeof tx) => unknown) => fn(tx),
+    execution: {
+      update: (args: unknown) => {
+        updated.push(args);
+        return Promise.resolve({});
+      },
+    },
+  },
+}));
+
+let sendImpl: (payload: unknown) => Promise<unknown>;
+const sent: unknown[] = [];
+vi.mock("@/inngest/client", () => ({
+  inngest: {
+    send: (payload: unknown) => {
+      sent.push(payload);
+      return sendImpl(payload);
+    },
+  },
+}));
+
+const user = { id: "u1" };
+
+describe("startExecution", () => {
+  beforeEach(() => {
+    calls.length = 0;
+    created.length = 0;
+    updated.length = 0;
+    sent.length = 0;
+    assertCanExecute.mockReset();
+    sendImpl = async () => ({ ids: ["e"] });
+    lockAcquired = true;
+  });
+
+  it("locks, checks and records the run before sending it", async () => {
+    const id = await startExecution(
+      user,
+      { via: "webhook", workflowId: "w1" },
+      { form: 1 },
+    );
+
+    expect(calls).toEqual(["plan", "lock", "assert", "create"]);
+    expect(created[0]).toMatchObject({
+      data: {
+        workflowId: "w1",
+        userId: "u1",
+        inngestEventId: id,
+        trigger: "WEBHOOK",
+      },
+    });
+    expect(sent[0]).toMatchObject({
+      id,
+      name: "workflows/execute.workflow",
+      data: {
+        workflowId: "w1",
+        userId: "u1",
+        trigger: "WEBHOOK",
+        initialData: { form: 1 },
+      },
+    });
+  });
+
+  it("records and sends nothing when a limit is hit", async () => {
+    assertCanExecute.mockImplementation(async () => {
+      throw new Error("Daily run limit reached");
+    });
+
+    await expect(
+      startExecution(user, { via: "manual", workflowId: "w1" }),
+    ).rejects.toThrow("Daily run limit reached");
+    expect(created).toHaveLength(0);
+    expect(sent).toHaveLength(0);
+  });
+
+  it("marks the run failed when it cannot be sent", async () => {
+    sendImpl = () => Promise.reject(new Error("inngest down"));
+
+    await expect(
+      startExecution(user, { via: "manual", workflowId: "w1" }),
+    ).rejects.toThrow("inngest down");
+    expect(updated[0]).toMatchObject({
+      data: { status: "FAILED", error: "Could not start the run" },
+    });
+  });
+
+  it("refuses at once when another run of the same user is starting", async () => {
+    lockAcquired = false;
+
+    await expect(
+      startExecution(user, { via: "manual", workflowId: "w1" }),
+    ).rejects.toMatchObject({ code: "TOO_MANY_REQUESTS" });
+    expect(calls).not.toContain("assert");
+    expect(created).toHaveLength(0);
+    expect(sent).toHaveLength(0);
+  });
+});

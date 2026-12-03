@@ -1,14 +1,12 @@
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { generateText } from "ai";
 import Handlebars from "handlebars";
-import { NonRetriableError } from "inngest";
 import { getCredentialValue } from "@/features/credentials/server/get-credential-value";
 import { toNonRetriableIfFinal } from "@/features/executions/lib/ai-errors";
 import { aiTelemetry } from "@/features/executions/lib/ai-telemetry";
 import type { NodeExecutor } from "@/features/executions/types";
 import { CredentialType } from "@/generated/prisma/enums";
-import { anthropicChannel } from "@/inngest/channels/anthropic";
-import { AVAILABLE_MODELS } from "./models";
+import { type AVAILABLE_MODELS, resolveModel } from "./models";
 
 Handlebars.registerHelper("json", (context) => {
   const jsonString = JSON.stringify(context, null, 2);
@@ -27,39 +25,26 @@ type AnthropicData = {
 
 export const anthropicExecutor: NodeExecutor<AnthropicData> = async ({
   data,
-  nodeId,
   userId,
   context,
   step,
-  publish,
+  report,
 }) => {
   if (!data.variableName) {
-    await publish(anthropicChannel({ userId }).status, {
-      nodeId,
-      status: "error",
-    });
-    throw new NonRetriableError("Anthropic Node: Variable name is missing");
+    throw await report.fail("Anthropic Node: Variable name is missing");
   }
 
   if (!data.userPrompt) {
-    await publish(anthropicChannel({ userId }).status, {
-      nodeId,
-      status: "error",
-    });
-    throw new NonRetriableError("Anthropic Node: User prompt is missing");
+    throw await report.fail("Anthropic Node: User prompt is missing");
   }
 
   if (!data.credentialId) {
-    await publish(anthropicChannel({ userId }).status, {
-      nodeId,
-      status: "error",
-    });
-    throw new NonRetriableError(
+    throw await report.fail(
       "Anthropic Node: select a credential to run this node",
     );
   }
 
-  const { credentialId } = data;
+  const { credentialId, variableName } = data;
 
   const systemPrompt = data.systemPrompt
     ? Handlebars.compile(data.systemPrompt)(context)
@@ -71,10 +56,7 @@ export const anthropicExecutor: NodeExecutor<AnthropicData> = async ({
     const { text } = await step.ai.wrap(
       "anthropic-generate-text",
       async (input: { instructions: string; prompt: string }) => {
-        await publish(anthropicChannel({ userId }).status, {
-          nodeId,
-          status: "loading",
-        });
+        await report.loading(context);
         const apiKey = await getCredentialValue({
           credentialId,
           userId,
@@ -83,14 +65,11 @@ export const anthropicExecutor: NodeExecutor<AnthropicData> = async ({
         const anthropic = createAnthropic({ apiKey });
         try {
           const result = await generateText({
-            model: anthropic(data.model || AVAILABLE_MODELS[0]),
+            model: anthropic(resolveModel(data.model)),
             ...input,
             telemetry: aiTelemetry("anthropic-node"),
           });
-          await publish(anthropicChannel({ userId }).status, {
-            nodeId,
-            status: "success",
-          });
+          await report.success({ [variableName]: { text: result.text } });
           return { text: result.text };
         } catch (error) {
           throw toNonRetriableIfFinal(error);
@@ -101,13 +80,10 @@ export const anthropicExecutor: NodeExecutor<AnthropicData> = async ({
 
     return {
       ...context,
-      [data.variableName]: { text },
+      [variableName]: { text },
     };
   } catch (error) {
-    await publish(anthropicChannel({ userId }).status, {
-      nodeId,
-      status: "error",
-    });
+    await report.error(error);
     throw error;
   }
 };

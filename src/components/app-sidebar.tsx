@@ -12,7 +12,9 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { usePlan } from "@/features/plans/hooks/use-plan";
 import { useHasActiveSubscription } from "@/features/subscriptions/hooks/use-subscription";
+import { useUpgradeModal } from "@/hooks/use-upgrade-modal";
 import { authClient } from "@/lib/auth-client";
 import {
   Sidebar,
@@ -53,6 +55,8 @@ export const AppSidebar = () => {
   const router = useRouter();
   const pathname = usePathname();
   const { hasActiveSubscription, isLoading } = useHasActiveSubscription();
+  const { data: plan } = usePlan();
+  const { openModal, modal } = useUpgradeModal();
   const queryClient = useQueryClient();
 
   return (
@@ -102,12 +106,19 @@ export const AppSidebar = () => {
         ))}
       </SidebarContent>
       <SidebarFooter>
+        {modal}
+        {plan && (
+          <p className="px-4 text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">
+            Runs today {plan.usage.executionsToday}/
+            {plan.limits.executionsPerDay}
+          </p>
+        )}
         <SidebarMenu>
           {!hasActiveSubscription && !isLoading && (
             <SidebarMenuItem>
               <SidebarMenuButton
                 tooltip="Upgrade to Pro"
-                onClick={() => authClient.checkout({ slug: "Nodebase-Pro" })}
+                onClick={() => openModal()}
                 className="gap-x-4 h-10 px-4"
               >
                 <StarIcon className="size-4" />
@@ -115,20 +126,30 @@ export const AppSidebar = () => {
               </SidebarMenuButton>
             </SidebarMenuItem>
           )}
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              tooltip="Billing Portal"
-              onClick={() => authClient.customer.portal()}
-              className="gap-x-4 h-10 px-4"
-            >
-              <CreditCardIcon className="size-4" />
-              <span>Billing Portal</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
+          {!plan?.isGuest && (
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                tooltip="Billing Portal"
+                onClick={() => authClient.customer.portal()}
+                className="gap-x-4 h-10 px-4"
+              >
+                <CreditCardIcon className="size-4" />
+                <span>Billing Portal</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          )}
           <SidebarMenuItem>
             <SidebarMenuButton
               tooltip="Sign out"
-              onClick={() =>
+              onClick={() => {
+                if (
+                  plan?.isGuest &&
+                  !window.confirm(
+                    "Signing out of a guest session discards your workflows and credentials. Sign out anyway?",
+                  )
+                ) {
+                  return;
+                }
                 authClient.signOut({
                   fetchOptions: {
                     onSuccess: () => {
@@ -136,8 +157,8 @@ export const AppSidebar = () => {
                       router.push("/login");
                     },
                   },
-                })
-              }
+                });
+              }}
               className="gap-x-4 h-10 px-4"
             >
               <LogOutIcon className="size-4" />

@@ -25,7 +25,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
-import { signInWithSocial } from "../lib/social-sign-in";
+import { signInAsGuest, signInWithSocial } from "../lib/social-sign-in";
 
 const registerSchema = z
   .object({
@@ -42,6 +42,7 @@ type RegisterFormValues = z.infer<typeof registerSchema>;
 
 const RegisterForm = () => {
   const router = useRouter();
+  const isGuest = !!authClient.useSession().data?.user.isAnonymous;
 
   const form = useForm<RegisterFormValues>({
     resolver: zodResolver(registerSchema),
@@ -115,6 +116,19 @@ const RegisterForm = () => {
                     />
                     Continue with Google
                   </Button>
+                  {!isGuest && (
+                    <Button
+                      variant="ghost"
+                      className="w-full"
+                      type="button"
+                      disabled={isPending}
+                      onClick={async () => {
+                        if (await signInAsGuest()) router.push("/workflows");
+                      }}
+                    >
+                      Try as guest
+                    </Button>
+                  )}
                 </div>
                 <div className="grid gap-6">
                   <FormField

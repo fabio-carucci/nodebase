@@ -11,7 +11,7 @@ import { ManualTriggerDialog } from "./dialog";
 export const ManualTriggerNode = memo((props: NodeProps) => {
   const [dialogOpen, setDialogOpen] = useState(false);
 
-  const nodeStatus = useNodeStatus({
+  const { status: nodeStatus, error: nodeError } = useNodeStatus({
     nodeId: props.id,
     refreshToken: fetchManualTriggerRealtimeToken,
   });
@@ -26,6 +26,7 @@ export const ManualTriggerNode = memo((props: NodeProps) => {
         icon={MousePointerIcon}
         name="When clicking 'Execute Workflow'"
         status={nodeStatus}
+        errorMessage={nodeError}
         onSettings={handleOpenSettings}
         onDoubleClick={handleOpenSettings}
       />

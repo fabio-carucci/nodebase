@@ -46,6 +46,10 @@ export const GoogleFormDialog = ({ open, onOpenChange }: Props) => {
             Use this webhook URL in your Google Form's Apps Script to trigger
             this workflow when a form is submitted
           </DialogDescription>
+          <p className="text-sm text-muted-foreground">
+            Webhook triggers run on the Pro plan. On Free, calls to this URL are
+            refused and the workflow does not start.
+          </p>
         </DialogHeader>
         <div className="space-y-4">
           <div className="space-y-2">

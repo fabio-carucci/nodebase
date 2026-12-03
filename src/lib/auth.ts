@@ -1,6 +1,12 @@
 import { checkout, polar, portal } from "@polar-sh/better-auth";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
+import { anonymous } from "better-auth/plugins";
+import {
+  isFreshAccount,
+  moveGuestData,
+} from "@/features/auth/server/move-guest-data";
+import { createSampleWorkflows } from "@/features/workflows/server/sample-workflows";
 import prisma from "@/lib/database";
 import { polarClient } from "./polar";
 
@@ -26,6 +32,20 @@ const socialProviders = {
 };
 
 export const auth = betterAuth({
+  databaseHooks: {
+    user: {
+      create: {
+        after: async (user) => {
+          try {
+            await createSampleWorkflows(user.id);
+          } catch (error) {
+            // Samples are a convenience: a failure must not block sign-up.
+            console.error("Could not create sample workflows", error);
+          }
+        },
+      },
+    },
+  },
   database: prismaAdapter(prisma, {
     provider: "postgresql",
   }),
@@ -35,6 +55,17 @@ export const auth = betterAuth({
   },
   socialProviders,
   plugins: [
+    anonymous({
+      onLinkAccount: async ({ anonymousUser, newUser }) => {
+        if (!isFreshAccount(newUser.user.createdAt)) return;
+
+        await moveGuestData({
+          from: anonymousUser.user.id,
+          to: newUser.user.id,
+          guestCreatedAt: anonymousUser.user.createdAt,
+        });
+      },
+    }),
     polar({
       client: polarClient,
       createCustomerOnSignUp: true,

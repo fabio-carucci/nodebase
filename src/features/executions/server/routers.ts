@@ -12,9 +12,12 @@ export const executionsRouter = createTRPCRouter({
       return prisma.execution.findUniqueOrThrow({
         where: {
           id: input.id,
-          workflow: { userId: ctx.auth.user.id },
+          userId: ctx.auth.user.id,
         },
-        include: { workflow: workflowSummary },
+        include: {
+          workflow: workflowSummary,
+          nodes: { orderBy: { startedAt: "asc" } },
+        },
       });
     }),
   getMany: protectedProcedure
@@ -30,7 +33,7 @@ export const executionsRouter = createTRPCRouter({
     )
     .query(async ({ input, ctx }) => {
       const { page, pageSize } = input;
-      const where = { workflow: { userId: ctx.auth.user.id } };
+      const where = { userId: ctx.auth.user.id };
 
       const [items, totalCount] = await Promise.all([
         prisma.execution.findMany({

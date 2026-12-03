@@ -3,7 +3,9 @@ import {
   useQueryClient,
   useSuspenseQuery,
 } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { useRefreshPlan } from "@/features/plans/hooks/use-plan";
 import { useTRPC } from "@/trpc/client";
 import { useWorkflowsParams } from "./use-workflows-params";
 
@@ -14,17 +16,20 @@ export const useSuspenseWorkflows = () => {
 };
 
 export const useCreateWorkflow = () => {
+  const refreshPlan = useRefreshPlan();
   const queryClient = useQueryClient();
   const trpc = useTRPC();
 
   return useMutation(
     trpc.workflows.create.mutationOptions({
       onSuccess: (data) => {
+        refreshPlan();
         toast.success(`Workflow "${data.name}" created successfully`);
         // Invalidate and refetch
         queryClient.invalidateQueries(trpc.workflows.getMany.queryOptions({}));
       },
       onError: (error) => {
+        if (error.data?.code === "FORBIDDEN") return;
         toast.error(`Failed to create workflow: ${error.message}`);
       },
     }),
@@ -32,12 +37,14 @@ export const useCreateWorkflow = () => {
 };
 
 export const useRemoveWorkflow = () => {
+  const refreshPlan = useRefreshPlan();
   const queryClient = useQueryClient();
   const trpc = useTRPC();
 
   return useMutation(
     trpc.workflows.remove.mutationOptions({
       onSuccess: (data) => {
+        refreshPlan();
         toast.success(`Workflow "${data.name}" deleted successfully`);
         // Invalidate and refetch
         queryClient.invalidateQueries(trpc.workflows.getMany.queryOptions({}));
@@ -100,14 +107,23 @@ export const useUpdateWorkflow = () => {
 };
 
 export const useExecuteWorkflow = () => {
+  const router = useRouter();
+  const refreshPlan = useRefreshPlan();
   const trpc = useTRPC();
 
   return useMutation(
     trpc.workflows.execute.mutationOptions({
       onSuccess: (data) => {
-        toast.success(`Workflow "${data.name}" executed successfully`);
+        refreshPlan();
+        toast.success(`Workflow "${data.name}" started`, {
+          action: {
+            label: "View runs",
+            onClick: () => router.push("/executions"),
+          },
+        });
       },
       onError: (error) => {
+        if (error.data?.code === "FORBIDDEN") return;
         toast.error(`Failed to execute workflow: ${error.message}`);
       },
     }),

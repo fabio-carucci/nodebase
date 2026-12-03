@@ -45,6 +45,10 @@ export const StripeDialog = ({ open, onOpenChange }: Props) => {
             Configure this webhook URL in your Stripe's Dashboard to trigger
             this workflow on payment events.
           </DialogDescription>
+          <p className="text-sm text-muted-foreground">
+            Webhook triggers run on the Pro plan. On Free, calls to this URL are
+            refused and the workflow does not start.
+          </p>
         </DialogHeader>
         <div className="space-y-4">
           <div className="space-y-2">

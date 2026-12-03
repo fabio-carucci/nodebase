@@ -19,7 +19,8 @@ export const requireUnauth = async () => {
     headers: await headers(),
   });
 
-  if (session) {
+  // Guests have a session too, and need these pages to create their account.
+  if (session && !session.user.isAnonymous) {
     redirect("/");
   }
 };

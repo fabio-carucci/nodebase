@@ -5,6 +5,7 @@ import {
   useSuspenseQuery,
 } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { useRefreshPlan } from "@/features/plans/hooks/use-plan";
 import type { CredentialType } from "@/generated/prisma/enums";
 import { useTRPC } from "@/trpc/client";
 import { useCredentialsParams } from "./use-credentials-params";
@@ -16,12 +17,14 @@ export const useSuspenseCredentials = () => {
 };
 
 export const useCreateCredential = () => {
+  const refreshPlan = useRefreshPlan();
   const queryClient = useQueryClient();
   const trpc = useTRPC();
 
   return useMutation(
     trpc.credentials.create.mutationOptions({
       onSuccess: (data) => {
+        refreshPlan();
         toast.success(`Credential "${data.name}" created successfully`);
         // Invalidate and refetch
         queryClient.invalidateQueries(
@@ -29,6 +32,7 @@ export const useCreateCredential = () => {
         );
       },
       onError: (error) => {
+        if (error.data?.code === "FORBIDDEN") return;
         toast.error(`Failed to create credential: ${error.message}`);
       },
     }),
@@ -36,12 +40,14 @@ export const useCreateCredential = () => {
 };
 
 export const useRemoveCredential = () => {
+  const refreshPlan = useRefreshPlan();
   const queryClient = useQueryClient();
   const trpc = useTRPC();
 
   return useMutation(
     trpc.credentials.remove.mutationOptions({
       onSuccess: (data) => {
+        refreshPlan();
         toast.success(`Credential "${data.name}" deleted successfully`);
         // Invalidate and refetch
         queryClient.invalidateQueries(

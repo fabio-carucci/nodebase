@@ -33,7 +33,7 @@ export const ExecutionStatusIcon = ({
 };
 
 export const formatExecutionDuration = (startedAt: Date, completedAt: Date) =>
-  `${((completedAt.getTime() - startedAt.getTime()) / 1000).toFixed(1)}s`;
+  `${(Math.max(0, completedAt.getTime() - startedAt.getTime()) / 1000).toFixed(1)}s`;
 
 export const ExecutionsList = () => {
   const executions = useSuspenseExecutions();
@@ -110,7 +110,7 @@ export const ExecutionItem = ({ data }: { data: ExecutionItemData }) => {
   return (
     <EntityItem
       href={`/executions/${data.id}`}
-      title={data.workflow.name}
+      title={data.workflow?.name ?? "Deleted workflow"}
       subtitle={
         <>
           Started {formatDistanceToNow(data.startedAt, { addSuffix: true })}

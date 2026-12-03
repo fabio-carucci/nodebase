@@ -6,7 +6,7 @@ import { useNodeStatus } from "../../hooks/use-node-status";
 import { BaseExecutionNode } from "../base-execution-node";
 import { fetchAnthropicRealtimeToken } from "./actions";
 import { AnthropicDialog, type AnthropicFormValues } from "./dialog";
-import { AVAILABLE_MODELS } from "./models";
+import { type AVAILABLE_MODELS, resolveModel } from "./models";
 
 type AnthropicNodeData = {
   variableName?: string;
@@ -22,7 +22,7 @@ export const AnthropicNode = memo((props: NodeProps<AnthropicNodeType>) => {
   const [dialogOpen, setDialogOpen] = useState(false);
   const { setNodes } = useReactFlow();
 
-  const nodeStatus = useNodeStatus({
+  const { status: nodeStatus, error: nodeError } = useNodeStatus({
     nodeId: props.id,
     refreshToken: fetchAnthropicRealtimeToken,
   });
@@ -41,7 +41,7 @@ export const AnthropicNode = memo((props: NodeProps<AnthropicNodeType>) => {
 
   const nodeData = props.data;
   const description = nodeData?.userPrompt
-    ? `${nodeData.model || AVAILABLE_MODELS[0]}: ${nodeData.userPrompt.slice(0, 50)}...`
+    ? `${resolveModel(nodeData.model)}: ${nodeData.userPrompt.slice(0, 50)}...`
     : "Not configured";
 
   return (
@@ -53,6 +53,7 @@ export const AnthropicNode = memo((props: NodeProps<AnthropicNodeType>) => {
         name="Anthropic"
         description={description}
         status={nodeStatus}
+        errorMessage={nodeError}
         onSettings={handleOpenSettings}
         onDoubleClick={handleOpenSettings}
       />

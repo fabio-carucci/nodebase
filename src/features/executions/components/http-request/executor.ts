@@ -2,7 +2,6 @@ import Handlebars from "handlebars";
 import { NonRetriableError } from "inngest";
 import ky, { type Options as KyOptions } from "ky";
 import type { NodeExecutor } from "@/features/executions/types";
-import { httpRequestChannel } from "@/inngest/channels/http-request";
 
 Handlebars.registerHelper("json", (context) => {
   const jsonString = JSON.stringify(context, null, 2);
@@ -20,45 +19,26 @@ type HttpRequestData = {
 
 export const httpRequestExecutor: NodeExecutor<HttpRequestData> = async ({
   data,
-  nodeId,
-  userId,
   context,
   step,
-  publish,
+  report,
 }) => {
   try {
     return await step.run("http-request", async () => {
-      await publish(httpRequestChannel({ userId }).status, {
-        nodeId,
-        status: "loading",
-      });
+      await report.loading(context);
 
       if (!data.endpoint) {
-        await publish(httpRequestChannel({ userId }).status, {
-          nodeId,
-          status: "error",
-        });
-        throw new NonRetriableError(
-          "HTTP Request Node: No endpoint configured",
-        );
+        throw await report.fail("HTTP Request Node: No endpoint configured");
       }
 
       if (!data.variableName) {
-        await publish(httpRequestChannel({ userId }).status, {
-          nodeId,
-          status: "error",
-        });
-        throw new NonRetriableError(
+        throw await report.fail(
           "HTTP Request Node: Variable name not configured",
         );
       }
 
       if (!data.method) {
-        await publish(httpRequestChannel({ userId }).status, {
-          nodeId,
-          status: "error",
-        });
-        throw new NonRetriableError("HTTP Request Node: Method not configured");
+        throw await report.fail("HTTP Request Node: Method not configured");
       }
 
       // http://.../{{todo.httpResponse.data.userId}}
@@ -106,10 +86,7 @@ export const httpRequestExecutor: NodeExecutor<HttpRequestData> = async ({
         },
       };
 
-      await publish(httpRequestChannel({ userId }).status, {
-        nodeId,
-        status: "success",
-      });
+      await report.success({ [data.variableName]: responsePayload });
 
       return {
         ...context,
@@ -117,10 +94,7 @@ export const httpRequestExecutor: NodeExecutor<HttpRequestData> = async ({
       };
     });
   } catch (error) {
-    await publish(httpRequestChannel({ userId }).status, {
-      nodeId,
-      status: "error",
-    });
+    await report.error(error);
     throw error;
   }
 };

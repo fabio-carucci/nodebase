@@ -20,3 +20,13 @@ const socialErrorMessages: Record<string, string> = {
 
 export const getSocialErrorMessage = (code: string) =>
   socialErrorMessages[code] ?? "Sign in failed. Please try again.";
+
+export const signInAsGuest = async () => {
+  const { error } = await authClient.signIn.anonymous();
+
+  if (error) {
+    toast.error(error.message ?? "Could not start a guest session");
+    return false;
+  }
+  return true;
+};

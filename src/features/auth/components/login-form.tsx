@@ -26,7 +26,11 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
-import { getSocialErrorMessage, signInWithSocial } from "../lib/social-sign-in";
+import {
+  getSocialErrorMessage,
+  signInAsGuest,
+  signInWithSocial,
+} from "../lib/social-sign-in";
 
 const loginSchema = z.object({
   email: z.email("Please enter a valid email"),
@@ -37,6 +41,7 @@ type LoginFormValues = z.infer<typeof loginSchema>;
 
 const LoginForm = () => {
   const router = useRouter();
+  const isGuest = !!authClient.useSession().data?.user.isAnonymous;
   const socialError = useSearchParams().get("error");
 
   useEffect(() => {
@@ -77,6 +82,16 @@ const LoginForm = () => {
         <CardHeader className="text-center">
           <CardTitle>Welcome back</CardTitle>
           <CardDescription>Log in to continue</CardDescription>
+          {isGuest && (
+            <p className="text-sm text-muted-foreground">
+              You're using Nodebase as a guest. Signing in to an existing
+              account discards your guest work;{" "}
+              <Link href="/signup" className="underline">
+                create an account
+              </Link>{" "}
+              to keep it.
+            </p>
+          )}
         </CardHeader>
         <CardContent>
           <Form {...form}>
@@ -113,6 +128,19 @@ const LoginForm = () => {
                     />
                     Continue with Google
                   </Button>
+                  {!isGuest && (
+                    <Button
+                      variant="ghost"
+                      className="w-full"
+                      type="button"
+                      disabled={isPending}
+                      onClick={async () => {
+                        if (await signInAsGuest()) router.push("/workflows");
+                      }}
+                    >
+                      Try as guest
+                    </Button>
+                  )}
                 </div>
                 <div className="grid gap-6">
                   <FormField

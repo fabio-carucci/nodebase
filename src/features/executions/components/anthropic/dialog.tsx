@@ -34,7 +34,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { useCredentialsByType } from "@/features/credentials/hooks/use-credentials";
 import { CredentialType } from "@/generated/prisma/enums";
-import { AVAILABLE_MODELS } from "./models";
+import { AVAILABLE_MODELS, resolveModel } from "./models";
 
 const formSchema = z.object({
   variableName: z
@@ -70,7 +70,7 @@ export const AnthropicDialog = ({
     defaultValues: {
       variableName: defaultValues.variableName || "",
       credentialId: defaultValues.credentialId || "",
-      model: defaultValues.model || AVAILABLE_MODELS[0],
+      model: resolveModel(defaultValues.model),
       systemPrompt: defaultValues.systemPrompt || "",
       userPrompt: defaultValues.userPrompt || "",
     },
@@ -81,7 +81,7 @@ export const AnthropicDialog = ({
       form.reset({
         variableName: defaultValues.variableName || "",
         credentialId: defaultValues.credentialId || "",
-        model: defaultValues.model || AVAILABLE_MODELS[0],
+        model: resolveModel(defaultValues.model),
         systemPrompt: defaultValues.systemPrompt || "",
         userPrompt: defaultValues.userPrompt || "",
       });

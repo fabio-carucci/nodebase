@@ -10,7 +10,7 @@ import { GoogleFormDialog } from "./dialog";
 export const GoogleFormTriggerNode = memo((props: NodeProps) => {
   const [dialogOpen, setDialogOpen] = useState(false);
 
-  const nodeStatus = useNodeStatus({
+  const { status: nodeStatus, error: nodeError } = useNodeStatus({
     nodeId: props.id,
     refreshToken: fetchGoogleFormTriggerRealtimeToken,
   });
@@ -25,6 +25,7 @@ export const GoogleFormTriggerNode = memo((props: NodeProps) => {
         name="Google Form"
         description="When form is submitting"
         status={nodeStatus}
+        errorMessage={nodeError}
         onSettings={handleOpenSettings}
         onDoubleClick={handleOpenSettings}
       />
