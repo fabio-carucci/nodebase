@@ -29,6 +29,14 @@ describe("encryption", () => {
     expect(() => decrypt(tampered)).toThrow();
   });
 
+  it("truncated tag", () => {
+    const [version, iv, tag, data] = encrypt("sk-test-123").split(":");
+    const shortTag = Buffer.from(tag, "base64")
+      .subarray(0, 4)
+      .toString("base64");
+    expect(() => decrypt([version, iv, shortTag, data].join(":"))).toThrow();
+  });
+
   it("missing key", () => {
     delete process.env.ENCRYPTION_KEY;
     expect(() => encrypt("x")).toThrow(/ENCRYPTION_KEY/);

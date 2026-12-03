@@ -4,6 +4,7 @@ import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 const ALGORITHM = "aes-256-gcm";
 const VERSION = "v1";
 const IV_BYTES = 12;
+const TAG_BYTES = 16;
 
 // Read on every call, not at import: the build imports this module and must
 // not require the key.
@@ -35,16 +36,24 @@ export const encrypt = (plaintext: string) => {
 
 export const decrypt = (payload: string) => {
   const [version, iv, tag, data] = payload.split(":");
-  if (version !== VERSION || !iv || !tag || !data) {
+  const ivBuffer = Buffer.from(iv ?? "", "base64");
+  const tagBuffer = Buffer.from(tag ?? "", "base64");
+
+  // Without a fixed length GCM also accepts a truncated tag, which makes a
+  // forged value easier to get past authentication.
+  if (
+    version !== VERSION ||
+    ivBuffer.length !== IV_BYTES ||
+    tagBuffer.length !== TAG_BYTES ||
+    !data
+  ) {
     throw new Error("Unsupported encrypted value");
   }
 
-  const decipher = createDecipheriv(
-    ALGORITHM,
-    getKey(),
-    Buffer.from(iv, "base64"),
-  );
-  decipher.setAuthTag(Buffer.from(tag, "base64"));
+  const decipher = createDecipheriv(ALGORITHM, getKey(), ivBuffer, {
+    authTagLength: TAG_BYTES,
+  });
+  decipher.setAuthTag(tagBuffer);
 
   return Buffer.concat([
     decipher.update(Buffer.from(data, "base64")),
