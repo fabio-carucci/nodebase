@@ -26,7 +26,10 @@ type Table = "workflow" | "credential" | "execution" | "node" | "connection";
 
 // Only another user's data: whatever the caller reaches, it should not be here.
 const seed = (): Record<Table, Row[]> => ({
-  workflow: [{ id: "w2", userId: "u2", name: "Theirs", webhookSecret: null }],
+  workflow: [
+    { id: "w2", userId: "u2", name: "Theirs", webhookSecret: null },
+    { id: "w1", userId: "u1", name: "Mine", webhookSecret: null },
+  ],
   credential: [
     { id: "c2", userId: "u2", name: "Their key", type: "OPENAI", value: "x" },
   ],
@@ -181,13 +184,32 @@ describe("routers only reach the caller's data", () => {
     expect(startExecution).not.toHaveBeenCalled();
   });
 
+  it("a node on my workflow cannot point at another user's credential", async () => {
+    await caller.workflows.update({
+      id: "w1",
+      nodes: [
+        {
+          id: "n1",
+          type: "OPENAI",
+          position: { x: 0, y: 0 },
+          data: { credentialId: "c2" },
+        },
+      ],
+      edges: [],
+    });
+    const node = db.node.find((n) => n.id === "n1");
+    expect(node?.credentialId).toBeNull();
+  });
+
   it("lists contain none of another user's records", async () => {
     const lists = await Promise.all([
       caller.workflows.getMany({}),
       caller.credentials.getMany({}),
       caller.executions.getMany({}),
     ]);
-    for (const list of lists) expect(list.items).toEqual([]);
+    for (const list of lists) {
+      expect(list.items.filter((item) => item.userId === "u2")).toEqual([]);
+    }
     expect(await caller.credentials.getByType({ type: "OPENAI" })).toEqual([]);
   });
 });
