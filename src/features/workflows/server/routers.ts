@@ -96,16 +96,36 @@ export const workflowsRouter = createTRPCRouter({
           },
         });
 
+        // A credential id that is not the user's (deleted, or someone else's)
+        // would fail the foreign key and the whole save.
+        const ownCredentialIds = new Set(
+          (
+            await tx.credential.findMany({
+              where: { userId: ctx.auth.user.id },
+              select: { id: true },
+            })
+          ).map((credential) => credential.id),
+        );
+
         // Create nodes
         await tx.node.createMany({
-          data: nodes.map((node) => ({
-            id: node.id,
-            workflowId: id,
-            name: node.type || "uknown",
-            type: node.type as NodeType,
-            position: node.position,
-            data: node.data || {},
-          })),
+          data: nodes.map((node) => {
+            const credentialId = node.data?.credentialId;
+
+            return {
+              id: node.id,
+              workflowId: id,
+              name: node.type || "uknown",
+              type: node.type as NodeType,
+              position: node.position,
+              data: node.data || {},
+              credentialId:
+                typeof credentialId === "string" &&
+                ownCredentialIds.has(credentialId)
+                  ? credentialId
+                  : null,
+            };
+          }),
         });
 
         // Create connections

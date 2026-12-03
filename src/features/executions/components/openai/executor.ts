@@ -2,6 +2,7 @@ import { createOpenAI } from "@ai-sdk/openai";
 import { generateText } from "ai";
 import Handlebars from "handlebars";
 import { NonRetriableError } from "inngest";
+import { getCredentialValue } from "@/features/credentials/server/get-credential-value";
 import type { NodeExecutor } from "@/features/executions/types";
 import { openaiChannel } from "@/inngest/channels/openai";
 import { AVAILABLE_MODELS } from "./models";
@@ -15,6 +16,7 @@ Handlebars.registerHelper("json", (context) => {
 
 type OpenaiData = {
   variableName?: string;
+  credentialId?: string;
   model?: (typeof AVAILABLE_MODELS)[number];
   systemPrompt?: string;
   userPrompt?: string;
@@ -49,7 +51,17 @@ export const openaiExecutor: NodeExecutor<OpenaiData> = async ({
     throw new NonRetriableError("OpenAI Node: User prompt is missing");
   }
 
-  // TODO: throw if credential is missing
+  if (!data.credentialId) {
+    await publish(openaiChannel({ userId }).status, {
+      nodeId,
+      status: "error",
+    });
+    throw new NonRetriableError(
+      "OpenAI Node: select a credential to run this node",
+    );
+  }
+
+  const { credentialId } = data;
 
   const systemPrompt = data.systemPrompt
     ? Handlebars.compile(data.systemPrompt)(context)
@@ -57,15 +69,12 @@ export const openaiExecutor: NodeExecutor<OpenaiData> = async ({
 
   const userPrompt = Handlebars.compile(data.userPrompt)(context);
 
-  // TODO: Fetch credential that user selected
-  const credentialValue = process.env.OPENAI_API_KEY;
-
-  const openai = createOpenAI({ apiKey: credentialValue });
-
   try {
     const { text } = await step.ai.wrap(
       "openai-generate-text",
       async (input: { instructions: string; prompt: string }) => {
+        const apiKey = await getCredentialValue({ credentialId, userId });
+        const openai = createOpenAI({ apiKey });
         const result = await generateText({
           model: openai(data.model || AVAILABLE_MODELS[0]),
           ...input,
