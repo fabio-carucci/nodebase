@@ -28,6 +28,24 @@ export const UpgradeModal = ({
 }: UpgradeModalProps) => {
   const { data: plan } = usePlan();
   const pro = plan?.proLimits;
+  // Upgrading cannot help a Pro user at their own limits or a paused service.
+  const upgradeHelps = plan?.plan !== "PRO" && !/paused/i.test(reason ?? "");
+
+  if (!upgradeHelps && !plan?.isGuest) {
+    return (
+      <AlertDialog open={open} onOpenChange={onOpenChange}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Limit reached</AlertDialogTitle>
+            <AlertDialogDescription>{reason}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogAction>OK</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    );
+  }
 
   if (plan?.isGuest) {
     return (
