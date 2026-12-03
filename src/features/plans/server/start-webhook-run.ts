@@ -4,6 +4,9 @@ import { NextResponse } from "next/server";
 import { startExecution } from "@/features/executions/server/start-execution";
 import prisma from "@/lib/database";
 
+// The id comes straight from the query string of an unauthenticated request.
+const safeId = (id: string) => JSON.stringify(id).slice(0, 64);
+
 /**
  * Starts a webhook-triggered run and answers the webhook caller. The caller is
  * not authenticated, so the body never says why a run was refused (that would
@@ -15,11 +18,13 @@ export const startWebhookRun = async (
 ) => {
   const workflow = await prisma.workflow.findUnique({
     where: { id: workflowId },
-    select: { user: { select: { id: true } } },
+    select: { user: { select: { id: true, isAnonymous: true } } },
   });
 
   if (!workflow) {
-    console.warn(`Webhook for unknown workflow ${workflowId}`);
+    console.warn("webhook.unknown_workflow", {
+      workflowId: safeId(workflowId),
+    });
     return NextResponse.json({ success: false }, { status: 404 });
   }
 
@@ -35,7 +40,10 @@ export const startWebhookRun = async (
       error instanceof TRPCError &&
       (error.code === "FORBIDDEN" || error.code === "TOO_MANY_REQUESTS")
     ) {
-      console.warn(`Webhook run refused for ${workflowId}: ${error.message}`);
+      console.warn("webhook.run_refused", {
+        workflowId: safeId(workflowId),
+        reason: error.message,
+      });
       return NextResponse.json(
         { success: false },
         { status: error.code === "FORBIDDEN" ? 403 : 429 },

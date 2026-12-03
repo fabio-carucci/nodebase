@@ -5,7 +5,7 @@ import { getUsage } from "./usage";
 
 export const plansRouter = createTRPCRouter({
   get: protectedProcedure.query(async ({ ctx }) => {
-    const user = ctx.auth.user as { id: string; isAnonymous?: boolean | null };
+    const user = ctx.auth.user;
     const [plan, usage] = await Promise.all([getPlan(user), getUsage(user.id)]);
 
     return {

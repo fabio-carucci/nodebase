@@ -18,6 +18,7 @@ model User {
   name          String
   email         String
   emailVerified Boolean   @default(false)
+  isAnonymous   Boolean?  @default(false)
   image         String?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @default(now()) @updatedAt

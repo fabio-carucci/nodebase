@@ -26,7 +26,11 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
-import { getSocialErrorMessage, signInWithSocial } from "../lib/social-sign-in";
+import {
+  getSocialErrorMessage,
+  signInAsGuest,
+  signInWithSocial,
+} from "../lib/social-sign-in";
 
 const loginSchema = z.object({
   email: z.email("Please enter a valid email"),
@@ -112,6 +116,17 @@ const LoginForm = () => {
                       alt="Google"
                     />
                     Continue with Google
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    className="w-full"
+                    type="button"
+                    disabled={isPending}
+                    onClick={async () => {
+                      if (await signInAsGuest()) router.push("/workflows");
+                    }}
+                  >
+                    Try as guest
                   </Button>
                 </div>
                 <div className="grid gap-6">
