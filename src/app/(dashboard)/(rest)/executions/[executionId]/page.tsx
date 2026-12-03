@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ErrorBoundary } from "react-error-boundary";
 import { PageContainer } from "@/components/entity-components";
@@ -9,6 +10,8 @@ import {
 import { prefetchExecution } from "@/features/executions/server/prefetch";
 import { requireAuth } from "@/lib/auth-utils";
 import { HydrateClient } from "@/trpc/server";
+
+export const metadata: Metadata = { title: "Execution" };
 
 interface Props {
   params: Promise<{ executionId: string }>;

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ErrorBoundary } from "react-error-boundary";
 import {
@@ -8,11 +9,21 @@ import {
 import { EditorHeader } from "@/features/editor/components/editor-header";
 import { prefetchWorkflow } from "@/features/workflows/server/prefetch";
 import { requireAuth } from "@/lib/auth-utils";
-import { HydrateClient } from "@/trpc/server";
+import { caller, HydrateClient } from "@/trpc/server";
 
 interface Props {
   params: Promise<{ workflowId: string }>;
 }
+
+export const generateMetadata = async ({
+  params,
+}: Props): Promise<Metadata> => {
+  const { workflowId } = await params;
+  const workflow = await caller.workflows
+    .getOne({ id: workflowId })
+    .catch(() => null);
+  return { title: workflow?.name ?? "Workflow" };
+};
 
 const WorkflowIdPage = async ({ params }: Props) => {
   await requireAuth();
