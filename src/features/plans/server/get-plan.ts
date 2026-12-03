@@ -6,9 +6,12 @@ import type { Plan } from "../limits";
 export type PlanUser = { id: string; isAnonymous?: boolean | null };
 
 const TTL_MS = 60_000;
+const STALE_GRACE_MS = 10 * 60_000;
 
 // Every limit check asks for the plan: without a cache a burst of requests
 // hits Polar's rate limit, and a failed lookup would demote a Pro user to Free.
+// On errors the last plan is kept for a short grace only, so a cancelled
+// subscription cannot stay Pro while Polar is unreachable.
 const cache = new Map<string, { plan: Plan; at: number }>();
 
 export const clearPlanCache = () => cache.clear();
@@ -29,6 +32,6 @@ export const getPlan = async (
     cache.set(user.id, { plan, at: now });
     return plan;
   } catch {
-    return cached?.plan ?? "FREE";
+    return cached && now - cached.at < STALE_GRACE_MS ? cached.plan : "FREE";
   }
 };

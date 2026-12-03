@@ -50,4 +50,14 @@ describe("getPlan", () => {
     customerState = () => Promise.reject(new Error("rate limited"));
     await expect(getPlan({ id: "u1" }, now + 120_000)).resolves.toBe("PRO");
   });
+
+  it("stops trusting a stale plan after ten minutes of Polar errors", async () => {
+    customerState = async () => ({ active_subscriptions: [{}] });
+    const now = Date.now();
+    await getPlan({ id: "u1" }, now);
+    customerState = () => Promise.reject(new Error("rate limited"));
+    await expect(getPlan({ id: "u1" }, now + 11 * 60_000)).resolves.toBe(
+      "FREE",
+    );
+  });
 });
